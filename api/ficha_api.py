@@ -2,7 +2,7 @@
 """API de la ficha de un predio (lab.catastral.cl/api/ficha). Solo lectura sobre ficha.duckdb; no hay personas en la base.
 
   GET /api/ficha/comunas                              comunas disponibles (código SII y nombre)
-  GET /api/ficha/buscar?comuna=15108&q=apoquindo 3001  predios por dirección dentro de una comuna (máx. 50)
+  GET /api/ficha/buscar?comuna=15108&q=apoquindo 3001  predios por dirección dentro de una comuna; si caen en edificios, el edificio completo clasificado por tipo y piso
   GET /api/ficha/rol/{comuna}/{manzana}/{predio}      ficha completa: predio, polígono, serie, líneas, compraventas, norma
   GET /api/ficha/cerca/{comuna}/{manzana}/{predio}?radio=500&similar=1   compraventas cercanas (100–1000 m)
   GET /api/ficha/salud
@@ -68,8 +68,44 @@ def salud():
 def comunas():
     return J(COMUNAS, 86400)
 
+TIPO_TOKEN = {"DP":"depto","DPTO":"depto","DEPTO":"depto","DPA":"depto","DPB":"depto","DEP":"depto",
+              "BX":"estac","BXE":"estac","BOX":"estac","EST":"estac","ST":"estac","EX":"estac","ESTAC":"estac",
+              "BD":"bodega","BDB":"bodega","BOD":"bodega","SB":"bodega","BODEGA":"bodega",
+              "OF":"oficina","OFIC":"oficina","LC":"local","LOC":"local","LOCAL":"local",
+              "CS":"casa","CASA":"casa","LT":"sitio","LOTE":"sitio","PC":"sitio","SITIO":"sitio","PARC":"sitio"}
+ORDEN_TIPO = {"comun":0, "depto":1, "oficina":2, "local":3, "casa":4, "bodega":5, "estac":6, "sitio":7, "otro":8}
+RE_UNIDAD = re.compile(r"\s([A-Z]{2,6})\s+([0-9]+(?:\s*-?\s*[A-Z0-9]{1,2})?|[A-Z]{1,2}[0-9]*)$")   # DP 1203 · DP 4 A · LT 10 -A · DP A
+
+def clasifica(r):
+    """tipo de unidad (comun/depto/oficina/local/casa/bodega/estac/sitio/otro), unidad y piso, a partir del destino SII y del sufijo de la dirección."""
+    d = (r.get("destino_desc") or "").upper(); dire = (r.get("direccion") or "").upper()
+    m = RE_UNIDAD.search(dire); tok, unidad = (m.group(1), m.group(2)) if m else (None, None)
+    if d.startswith("BIENES COMUNES") or r["manzana"] >= 90000 and tok is None: tipo = "comun"
+    elif tok in TIPO_TOKEN: tipo = TIPO_TOKEN[tok]
+    elif d.startswith("ESTACIONAMIENTO"): tipo = "estac"
+    elif d.startswith("BODEGA"): tipo = "bodega"
+    elif d.startswith("OFICINA"): tipo = "oficina"
+    elif d.startswith("COMERCIO"): tipo = "local"
+    elif d.startswith("HABITACIONAL"): tipo = "depto" if r.get("edificio") else "casa"
+    elif d.startswith("SITIO ERIAZO") or d.startswith("AGRICOLA"): tipo = "sitio"
+    else: tipo = "otro"
+    piso = None
+    if tipo in ("depto", "oficina") and unidad:
+        n = re.match(r"\d+", unidad)
+        if n:
+            n = int(n.group()); piso = n // 100 if 100 <= n < 100000 else None   # 102 → 1, 1203 → 12
+    r["tipo"], r["unidad"], r["piso"] = tipo, unidad, piso
+    return r
+
+def num_unidad(u):
+    m = re.match(r"\d+", u or ""); return int(m.group()) if m else 10**9
+
+BUSCA_COLS = "comuna, manzana, predio, rol, direccion, destino_desc, avaluo_total, m2_const_na, m2_terreno, anio_const_min, lat, lon, dc_bc1_manzana, dc_bc1_predio, roles_en_predio"
+
 @app.get("/api/ficha/buscar")
-def buscar(comuna: int, q_: str = Query(alias="q", min_length=3, max_length=80), limite: int = Query(50, le=100)):
+def buscar(comuna: int, q_: str = Query(alias="q", min_length=3, max_length=80), limite: int = Query(1500, le=3000)):
+    """Predios cuya dirección contiene todos los tokens. Si los resultados pertenecen a edificios (bien común dc_bc1), se devuelve
+    el edificio COMPLETO (bienes comunes, deptos, oficinas, locales, bodegas y estacionamientos) aunque las otras unidades no cumplan la búsqueda."""
     toks = [t for t in q_.upper().replace(",", " ").split() if t]
     if not toks: raise HTTPException(400, "consulta vacía")
     conds, params = [], [comuna]
@@ -78,10 +114,50 @@ def buscar(comuna: int, q_: str = Query(alias="q", min_length=3, max_length=80),
         else: conds.append("direccion ilike ?"); params.append(f"%{t}%")
     cond = " and ".join(conds)
     seguidos = r"(^|\s)" + r"\s+".join(re.escape(t) for t in toks) + r"([^0-9]|$)"   # los tokens seguidos y en orden van primero
-    params += [seguidos, limite]
-    rows = q(f"""select comuna, manzana, predio, rol, direccion, destino_desc, avaluo_total, m2_const_na, m2_terreno, anio_const_min, lat, lon
-                 from predios where comuna = ? and {cond} order by regexp_matches(direccion, ?) desc, length(direccion), direccion, manzana, predio limit ?""", params)
-    return J([limpia(r) for r in rows])
+    directos = q(f"""select {BUSCA_COLS}, regexp_matches(direccion, ?) as exacto from predios where comuna = ? and {cond}
+                     order by exacto desc, length(direccion), direccion, manzana, predio limit ?""", [seguidos] + params + [limite + 1])
+    truncado = len(directos) > limite; directos = directos[:limite]
+    # edificios: el bien común al que apunta cada resultado, o el propio rol cuando el resultado ES el bien común
+    if any(r["exacto"] for r in directos): directos = [r for r in directos if r["exacto"]]   # con coincidencia exacta, fuera los parecidos (BX 3001 de otro edificio)
+    llaves = []
+    for r in directos:
+        k = (r["dc_bc1_manzana"], r["dc_bc1_predio"]) if r.get("dc_bc1_predio") else ((r["manzana"], r["predio"]) if (r["manzana"] >= 90000 or (r.get("destino_desc") or "").startswith("BIENES COMUNES")) else None)
+        if k and k not in llaves: llaves.append(k)
+    filas = {(r["manzana"], r["predio"]): r for r in directos}
+    expandido = False
+    if 0 < len(llaves) <= 12:
+        ph = ",".join("(?,?)" for _ in llaves); flat = [x for k in llaves for x in k]
+        for r in q(f"""select {BUSCA_COLS}, false as exacto from predios where comuna = ? and
+                       ((manzana, predio) in ({ph}) or (dc_bc1_manzana, dc_bc1_predio) in ({ph}))""", [comuna] + flat + flat):
+            filas.setdefault((r["manzana"], r["predio"]), r)
+        expandido = True
+    out = []
+    for r in filas.values():
+        r = limpia(r)
+        if r.get("dc_bc1_predio"): r["edificio"] = rol_txt(r["dc_bc1_manzana"], r["dc_bc1_predio"])
+        elif (r["manzana"], r["predio"]) in llaves: r["edificio"] = r["rol"]
+        else: r["edificio"] = None
+        out.append(clasifica(r))
+    edificios = {}
+    for r in out:
+        if r["edificio"]:
+            e = edificios.setdefault(r["edificio"], dict(rol=r["edificio"], direccion=None, n=0, por_tipo={}))
+            e["n"] += 1; e["por_tipo"][r["tipo"]] = e["por_tipo"].get(r["tipo"], 0) + 1
+            if r["tipo"] == "comun" and (r["direccion"] or "").strip(): e["direccion"] = r["direccion"].strip()
+    for e in edificios.values():
+        if not e["direccion"]:
+            dirs = [re.sub(RE_UNIDAD, "", r["direccion"]) for r in out if r["edificio"] == e["rol"] and r["direccion"]]
+            e["direccion"] = max(set(dirs), key=dirs.count) if dirs else e["rol"]
+    for k in edificios:
+        dos = [(r, num_unidad(r["unidad"])) for r in out if r["edificio"] == k and r["tipo"] == "depto" and r["piso"] is None and r["unidad"] and re.match(r"\d{2}(?!\d)", r["unidad"])]
+        if len(dos) >= 2 and all(11 <= n and n % 10 != 0 for _, n in dos):
+            for r, n in dos: r["piso"] = n // 10
+    orden_edif = {k: i for i, k in enumerate(sorted(edificios, key=lambda k: (-sum(1 for r in out if r["edificio"] == k and r.get("exacto")), edificios[k]["direccion"] or "")))}
+    out.sort(key=lambda r: (0 if r["edificio"] else 1, orden_edif.get(r["edificio"], 0), ORDEN_TIPO.get(r["tipo"], 9),
+                            r["piso"] if r["piso"] is not None else 10**6, num_unidad(r["unidad"]), r["unidad"] or "", not r.get("exacto"), r["direccion"] or ""))
+    for r in out:
+        r["coincide"] = bool(r.pop("exacto", False)); r.pop("dc_bc1_manzana", None); r.pop("dc_bc1_predio", None)
+    return J({"n": len(out), "truncado": truncado, "expandido": expandido, "edificios": list(edificios.values()), "predios": out})
 
 @app.get("/api/ficha/rol/{comuna}/{manzana}/{predio}")
 def ficha(comuna: int, manzana: int, predio: int):
