@@ -4,10 +4,10 @@
   GET /api/ficha/comunas                              comunas disponibles (código SII y nombre)
   GET /api/ficha/buscar?comuna=15108&q=apoquindo 3001  predios por dirección dentro de una comuna; si caen en edificios, el edificio completo clasificado por tipo y piso
   GET /api/ficha/rol/{comuna}/{manzana}/{predio}      ficha completa: predio, polígono, serie, líneas, compraventas, norma
-  GET /api/ficha/cerca/{comuna}/{manzana}/{predio}?radio=500&similar=1   compraventas cercanas (100–1000 m)
+  GET /api/ficha/cerca/{comuna}/{manzana}/{predio}?radio=500&similar=1&edificio=0   compraventas cercanas (100–1000 m); edificio=1 = solo el mismo edificio
   GET /api/ficha/salud
 """
-import argparse, json, math, re, threading, time
+import argparse, json, math, re, threading, time, unicodedata
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import Response
 import duckdb
@@ -100,13 +100,18 @@ def clasifica(r):
 def num_unidad(u):
     m = re.match(r"\d+", u or ""); return int(m.group()) if m else 10**9
 
+def sin_tildes(t: str) -> str:
+    """El SII guarda las direcciones en ASCII mayúsculas (IRARRAZAVAL, NUNOA): se normaliza la consulta igual."""
+    t = unicodedata.normalize("NFD", t.upper().replace("Ñ", "N"))
+    return "".join(ch for ch in t if not unicodedata.combining(ch))
+
 BUSCA_COLS = "comuna, manzana, predio, rol, direccion, destino_desc, avaluo_total, m2_const_na, m2_terreno, anio_const_min, lat, lon, dc_bc1_manzana, dc_bc1_predio, roles_en_predio"
 
 @app.get("/api/ficha/buscar")
 def buscar(comuna: int, q_: str = Query(alias="q", min_length=3, max_length=80), limite: int = Query(1500, le=3000)):
     """Predios cuya dirección contiene todos los tokens. Si los resultados pertenecen a edificios (bien común dc_bc1), se devuelve
     el edificio COMPLETO (bienes comunes, deptos, oficinas, locales, bodegas y estacionamientos) aunque las otras unidades no cumplan la búsqueda."""
-    toks = [t for t in q_.upper().replace(",", " ").split() if t]
+    toks = [t for t in sin_tildes(q_).replace(",", " ").split() if t]
     if not toks: raise HTTPException(400, "consulta vacía")
     conds, params = [], [comuna]
     for t in toks:
@@ -198,13 +203,21 @@ def ficha(comuna: int, manzana: int, predio: int):
                          "cobertura_normas": cob[0] if cob else None, "relacionados": bienes, "vigencia": META, "ms": round((time.time()-t0)*1000)})
 
 @app.get("/api/ficha/cerca/{comuna}/{manzana}/{predio}")
-def cerca(comuna: int, manzana: int, predio: int, radio: int = Query(500, ge=100, le=1000), similar: int = 0,
+def cerca(comuna: int, manzana: int, predio: int, radio: int = Query(500, ge=100, le=1000), similar: int = 0, edificio: int = 0,
           desde: int = Query(2015, ge=1990), limite: int = Query(600, le=1000)):
-    p = q("select lat, lon, destino_desc, m2_const_na, m2_terreno from predios where comuna=? and manzana=? and predio=?", (comuna, manzana, predio))
+    """edificio=1: solo las compraventas de las unidades del mismo edificio (mismo bien común dc_bc1), sin límite de radio."""
+    p = q("select lat, lon, destino_desc, m2_const_na, m2_terreno, dc_bc1_manzana, dc_bc1_predio from predios where comuna=? and manzana=? and predio=?", (comuna, manzana, predio))
     if not p or not p[0]["lat"]: raise HTTPException(404, "rol sin coordenada")
     p = p[0]; lat, lon = p["lat"], p["lon"]
     dlat = radio / 111320.0; dlon = radio / (111320.0 * math.cos(math.radians(lat)))
     cond, params = "", []
+    bc = (p["dc_bc1_manzana"], p["dc_bc1_predio"]) if p.get("dc_bc1_predio") else (manzana, predio)
+    if edificio:
+        cond += """ and (manzana, predio) in (select manzana, predio from predios where comuna = ?
+                                               and ((dc_bc1_manzana = ? and dc_bc1_predio = ?) or (manzana = ? and predio = ?)))"""
+        params += [comuna, bc[0], bc[1], bc[0], bc[1]]
+        dlat = dlon = 180.0; radio_f = 1e9   # sin filtro espacial: el edificio manda
+    else: radio_f = radio
     if similar and p["destino_desc"]:
         cond += " and destino_desc = ?"; params.append(p["destino_desc"])
         m2 = p["m2_const_na"] or 0
@@ -228,9 +241,9 @@ def cerca(comuna: int, manzana: int, predio: int, radio: int = Query(500, ge=100
                  where dist_m <= ?
                  group by fecha, monto_pesos, n_roles_mismo_monto, es_paquete_calc, case when es_paquete_calc then 0 else manzana*100000+predio end
                  order by fecha desc limit ?""",
-             [lat, lat, lon, comuna, lat-dlat, lat+dlat, lon-dlon, lon+dlon, desde, manzana, predio] + params + [radio, limite])
+             [lat, lat, lon, comuna, lat-dlat, lat+dlat, lon-dlon, lon+dlon, desde, manzana, predio] + params + [radio_f, limite])
     out = [limpia(r) for r in rows]
-    return J({"centro": dict(lat=lat, lon=lon), "radio": radio, "similar": bool(similar), "n": len(out), "ventas": out})
+    return J({"centro": dict(lat=lat, lon=lon), "radio": radio, "similar": bool(similar), "edificio": rol_txt(*bc) if edificio else None, "n": len(out), "ventas": out})
 
 if __name__ == "__main__":
     import uvicorn
