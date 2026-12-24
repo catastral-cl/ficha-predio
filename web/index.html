@@ -63,6 +63,7 @@
   .barras div:last-child{background:var(--lima)}
   .barras div span{position:absolute;top:-1.3rem;left:50%;transform:translateX(-50%);font-size:.7rem;color:var(--t2);white-space:nowrap;display:none}
   .barras div:hover span,.barras div:last-child span{display:block}
+  .barras div:last-child span{left:auto;right:0;transform:none}
   .ejes{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;font-size:.68rem;color:var(--t3);text-align:center;margin-top:.3rem}
   table{width:100%;border-collapse:collapse;font-size:.9rem}
   th{position:sticky;top:var(--tabs-h,0px);background:#fff;z-index:1;font-weight:500;text-align:left;color:var(--t3);font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;padding:.5rem .4rem;border-bottom:1px solid var(--border)}
@@ -81,6 +82,24 @@
   footer{margin-top:3rem;padding-top:1.5rem;border-top:1px solid var(--border);color:var(--t3);font-size:.85rem}
   footer a{color:var(--t2);text-decoration:none}
   #error{display:none;margin-top:1.5rem;padding:1rem;border:1px solid #fecaca;background:#fef2f2;border-radius:8px;color:#991b1b}
+  .acciones{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;justify-content:space-between;margin-bottom:1.5rem}
+  .acciones div{display:flex;flex-wrap:wrap;gap:.5rem}
+  .acciones button{font:inherit;font-size:.85rem;padding:.45rem .9rem;border:1px solid var(--border);border-radius:999px;background:#fff;cursor:pointer;display:inline-flex;align-items:center;gap:.4rem}
+  .acciones button:hover{border-color:var(--text)}.acciones button.pri{background:var(--text);color:#fff;border-color:var(--text)}
+  .acciones svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  #aviso{position:fixed;left:50%;bottom:1.5rem;transform:translateX(-50%) translateY(20px);background:var(--text);color:#fff;padding:.6rem 1rem;border-radius:999px;font-size:.85rem;opacity:0;transition:all .2s;pointer-events:none;z-index:9}
+  #aviso.ver{opacity:1;transform:translateX(-50%)}
+  @media print{
+    @page{margin:14mm}
+    body{-webkit-print-color-adjust:exact;print-color-adjust:exact;font-size:11px}
+    .wrap{max-width:none;padding:0}
+    h1,.lead,.buscar,#resultados,#error,.acciones,.tabs,#aviso,.ctrl,.maplibregl-ctrl{display:none!important}
+    #ficha{display:block!important;margin-top:.5rem}
+    .hero{gap:1rem}.hero .dir{font-size:1.6rem}#mapa{height:220px}
+    section{margin-bottom:1.2rem;page-break-inside:avoid}.kpis{gap:.6rem}.kpi{padding:.6rem .8rem;box-shadow:none}.kpi b{font-size:1.2rem}
+    .barras{height:70px}table{font-size:10px}th{position:static}td,th{padding:.3rem .3rem}
+    footer{margin-top:1rem;font-size:9px}
+  }
   @media (max-width:720px){.tabla{overflow-x:auto;-webkit-overflow-scrolling:touch}th{position:static}.hero,.usos{grid-template-columns:1fr}.buscar{grid-template-columns:1fr}.buscar button{width:100%}}
 </style>
 </head>
@@ -104,6 +123,14 @@
   <div id="error"></div>
 
   <div id="ficha">
+    <div class="acciones">
+      <div><button id="nueva" type="button"><svg viewBox="0 0 24 24"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>Nueva búsqueda</button></div>
+      <div>
+        <button id="compartir" type="button" class="pri"><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>Compartir</button>
+        <button id="pdf" type="button"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>Descargar PDF</button>
+        <button id="json" type="button"><svg viewBox="0 0 24 24"><path d="M16 18l6-6-6-6M8 6l-6 6 6 6"/></svg>Datos JSON</button>
+      </div>
+    </div>
     <div class="hero">
       <div>
         <div class="dir" id="dir"></div>
@@ -170,6 +197,7 @@
     </section>
   </div>
 
+  <div id="aviso"></div>
   <footer>
     Fuentes: catastro del SII (semestre vigente y serie desde 2018), formularios 2890 informados por los Conservadores, ordenanzas de los planes reguladores.
     Ninguna persona: ni dueño, ni RUT, ni contactos. Código y método en <a href="https://github.com/catastral-cl/ficha-predio">github.com/catastral-cl/ficha-predio</a> ·
@@ -241,6 +269,17 @@ document.querySelectorAll('#ficha section[id]').forEach(sx => io.observe(sx));
 $('#irrol').onclick = () => { const c = $('#comuna').value, v = $('#rolin').value.trim().match(/^(\d+)\s*-\s*(\d+)$/);
   if (!c || !v) return error('Elige la comuna y escribe el rol como manzana-predio.'); abrir(+c, +v[1], +v[2], true); };
 function error(m){ const e = $('#error'); e.textContent = m; e.style.display = m ? 'block' : 'none'; }
+let avisoT; function aviso(m){ const a = $('#aviso'); a.textContent = m; a.classList.add('ver'); clearTimeout(avisoT); avisoT = setTimeout(() => a.classList.remove('ver'), 2200); }
+let CERCA = null;
+$('#nueva').onclick = () => { $('#ficha').style.display = 'none'; ACTUAL = null; $('#q').value = ''; history.pushState({}, '', location.pathname + ($('#comuna').value ? `?c=${$('#comuna').value}` : ''));
+  document.title = 'Ficha de un predio · Espacio abierto · catastral.cl'; window.scrollTo({top: 0, behavior: 'smooth'}); $('#q').focus(); };
+$('#compartir').onclick = async () => { const url = location.href, P = ACTUAL && ACTUAL.predio; const titulo_ = P ? `${titulo(P.direccion || '')} · rol ${P.manzana}-${P.predio} · ${titulo(P.nombre_comuna)}` : document.title;
+  if (navigator.share && /Mobi|Android/i.test(navigator.userAgent)) { try { await navigator.share({title: titulo_, url}); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(url); aviso('Enlace copiado: ' + url.replace(/^https?:\/\//, '')); } catch (e) { aviso('Copia el enlace de la barra del navegador: ' + url); } };
+$('#pdf').onclick = () => window.print();
+$('#json').onclick = () => { if (!ACTUAL) return; const P = ACTUAL.predio; const datos = {...ACTUAL, ventas_cerca: CERCA, fuente: 'lab.catastral.cl/ficha · catastro SII, F.2890, ordenanzas PRC', url: location.href};
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(datos, null, 1)], {type: 'application/json'}));
+  a.download = `ficha_${P.comuna}_${P.manzana}-${P.predio}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
 
 async function abrir(c, m, p, pushUrl){
   error(''); document.body.classList.add('ocupado'); $('#ficha').classList.add('cargando');
@@ -250,6 +289,7 @@ async function abrir(c, m, p, pushUrl){
   if (pushUrl) history.pushState({}, '', `?c=${c}&r=${m}-${p}`);
   $('#ficha').style.display = 'block';
   $('#dir').textContent = titulo(P.direccion || 'Sin dirección en el SII');
+  document.title = `${titulo(P.direccion || 'Rol ' + m + '-' + p)} · ${titulo(P.nombre_comuna)} · ficha catastral.cl`;
   $('#com').textContent = titulo(P.nombre_comuna) + (P.region ? ' · ' + P.region : '');
   $('#rol').textContent = `${m}-${p}`;
   const chips = [titulo(P.destino_desc), P.m2_const_na ? m2(P.m2_const_na) + ' construidos' : null, P.m2_terreno ? m2(P.m2_terreno) + ' de terreno' : null,
@@ -257,7 +297,7 @@ async function abrir(c, m, p, pushUrl){
     P.pisos_max ? P.pisos_max + ' pisos' : null, P.status === 'PRE_ROL_SII' ? 'Pre-rol SII' : null, P.roles_en_predio > 1 ? P.roles_en_predio + ' roles en el predio' : null].filter(Boolean);
   $('#chips').innerHTML = chips.map(x => `<span>${x}</span>`).join('');
   $('#vig').textContent = d.vigencia.leyenda_ficha || d.vigencia.vigencia_texto || '';
-  pintarMapa(P);
+  try { pintarMapa(P); } catch (e) { console.warn('mapa no disponible', e); $('#mapa').innerHTML = '<p class="vacio" style="padding:1rem">Mapa no disponible en este navegador.</p>'; }
   // contribuciones
   const anual = P.contrib_sem != null ? P.contrib_sem * 2 : null;
   const s0 = d.serie[0], sN = d.serie[d.serie.length-1];
@@ -310,7 +350,7 @@ async function cerca(){
   if (!ACTUAL) return; const P = ACTUAL.predio;
   const r = await fetch(`${API}/cerca/${P.comuna}/${P.manzana}/${P.predio}?radio=${radio}&similar=${similar?1:0}`);
   if (!r.ok) { $('#lista_cerca').innerHTML = '<p class="vacio">Este rol no tiene coordenada; no se pueden buscar ventas cercanas.</p>'; $('#kpis_cerca').innerHTML=''; return; }
-  const d = await r.json(); const solos = d.ventas.filter(v => !v.es_paquete_calc && v.uf_m2_const);
+  const d = await r.json(); CERCA = {radio, similar, ...d}; const solos = d.ventas.filter(v => !v.es_paquete_calc && v.uf_m2_const);
   const med = a => { if (!a.length) return null; const s = [...a].sort((x,y)=>x-y); return s[Math.floor(s.length/2)]; };
   $('#kpis_cerca').innerHTML = `<div class="kpi"><small>Operaciones a ${radio} m</small><b>${d.n}${d.n >= 600 ? '+' : ''}</b><i>${similar ? 'mismo destino y superficie parecida' : 'todos los destinos'}</i></div>
     <div class="kpi"><small>Mediana UF/m² construido</small><b>${solos.length ? uf2(med(solos.map(v=>v.uf_m2_const))).replace(' UF/m²','') : '—'}</b><i>${solos.length} ventas de un rol solo</i></div>
@@ -324,7 +364,7 @@ async function cerca(){
 
 function pintarMapa(P){
   const centro = P.lon && P.lat ? [P.lon, P.lat] : [-70.65, -33.45];
-  if (!mapa) { mapa = new maplibregl.Map({container: 'mapa', style: 'https://tiles.openfreemap.org/styles/positron', center: centro, zoom: 17, attributionControl: {compact: true}});
+  if (!mapa) { mapa = new maplibregl.Map({container: 'mapa', style: 'https://tiles.openfreemap.org/styles/positron', center: centro, zoom: 17, attributionControl: {compact: true}, preserveDrawingBuffer: true});
     mapa.addControl(new maplibregl.NavigationControl({showCompass:false}), 'top-left');
     mapa.on('load', () => { mapa.addSource('p', {type:'geojson', data: {type:'FeatureCollection', features: []}});
       mapa.addLayer({id:'pf', type:'fill', source:'p', paint:{'fill-color':'#a3e635','fill-opacity':.45}});
