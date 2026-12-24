@@ -254,7 +254,7 @@ async function abrir(c, m, p, pushUrl){
     const z = N.zona;
     $('#normas').innerHTML = `<div class="kpi" style="margin-top:.5rem"><small>${z.instrumento || 'Plan regulador'} · zona</small><b style="font-size:1.3rem">${z.zona}</b><i>${z.nombre && z.nombre !== z.zona ? z.nombre.replace(z.zona,'').trim() : ''}</i></div>
       <div class="usos"><div><small>Usos permitidos</small>${z.uperm || '—'}</div><div><small>Usos prohibidos</small>${z.uproh || '—'}</div></div>` +
-      (N.normas.length ? tabla(['Zona','Parámetro','Valor','Referencia'], N.normas.map(n => [n.zona, NORMA_NOMBRE[n.norma] || n.norma, (n.valor||'—') + (n.unidad ? ' ' + n.unidad : ''), n.referencia || (n.etiqueta !== n.norma ? n.etiqueta : '')]))
+      (N.normas.length ? tabla(['Zona','Parámetro','Valor','Referencia'], N.normas.map(n => [n.zona, NORMA_NOMBRE[n.norma] || n.norma, (n.valor||'—') + (n.unidad && /^[\d.,]+$/.test(String(n.valor||'')) ? ' ' + n.unidad : ''), n.referencia || (n.etiqueta !== n.norma ? n.etiqueta : '')]))
         : '<p class="vacio">Parámetros de esta zona todavía no leídos de la ordenanza.</p>');
   }
   cerca(); if (pushUrl) window.scrollTo({top: $('#ficha').offsetTop - 20, behavior: 'smooth'});
