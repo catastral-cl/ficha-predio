@@ -27,9 +27,15 @@
   .buscar button{background:var(--text);color:#fff;border-color:var(--text);cursor:pointer}
   .buscar .rol{grid-column:1/-1;font-size:.85rem;color:var(--t3)}
   .buscar .rol input{width:150px;padding:.3rem .5rem;margin-left:.3rem}
-  #resultados{list-style:none;margin-top:.75rem;border:1px solid var(--border);border-radius:6px;max-height:320px;overflow:auto;display:none}
-  #resultados li{padding:.55rem .8rem;border-bottom:1px solid var(--border);cursor:pointer;display:flex;justify-content:space-between;gap:1rem;font-size:.92rem}
+  #resultados{list-style:none;margin-top:.75rem;border:1px solid var(--border);border-radius:6px;max-height:70vh;overflow:auto;display:none}
+  #resultados li{padding:.5rem .8rem;border-bottom:1px solid var(--border);cursor:pointer;display:flex;justify-content:space-between;gap:1rem;font-size:.92rem}
   #resultados li:hover{background:var(--alt)}#resultados li span{color:var(--t3);white-space:nowrap}
+  #resultados li.edif{background:var(--text);color:#fff;font-family:'DM Serif Display',serif;font-size:1.05rem;position:sticky;top:0;z-index:2}
+  #resultados li.edif small{font-family:'DM Sans',sans-serif;font-size:.8rem;color:#cbd5e1;display:block;margin-top:.15rem}#resultados li.edif span{color:#a3e635}
+  #resultados li.sec{background:var(--alt);font-weight:600;font-size:.85rem;text-transform:uppercase;letter-spacing:.04em;cursor:default;position:sticky;top:3.3rem;z-index:1}
+  #resultados li.piso{padding:.3rem .8rem .3rem 1.2rem;font-size:.78rem;color:var(--t3);cursor:default;border-bottom:none}
+  #resultados li.unidad{padding-left:1.6rem}#resultados li.coincide{background:#f7fee7;box-shadow:inset 3px 0 0 #a3e635}
+  #resultados li.aviso{cursor:default;color:var(--t3);font-size:.85rem}
   /* ficha */
   #ficha{display:none;margin-top:2.5rem}
   .hero{display:grid;grid-template-columns:1fr 1fr;gap:2rem;align-items:start}
@@ -195,15 +201,35 @@ fetch(API + '/comunas').then(r=>r.json()).then(cs => {
   if (u.get('c') && u.get('r')) { const [m,p] = u.get('r').split('-').map(Number); abrir(+u.get('c'), m, p, false); }
 });
 
+const TIPOS = {comun:['Bienes comunes','Bienes comunes'], depto:['Departamentos','Depto.'], oficina:['Oficinas','Of.'], local:['Locales','Local'], casa:['Casas','Casa'],
+               bodega:['Bodegas','Bodega'], estac:['Estacionamientos','Estac.'], sitio:['Sitios y lotes','Sitio'], otro:['Otros','Otro']};
+function resumenTipos(e){ return Object.entries(TIPOS).filter(([k]) => e.por_tipo[k]).map(([k,[n]]) => `${e.por_tipo[k]} ${k==='comun' ? 'bienes comunes' : n.toLowerCase()}`).join(' · '); }
 $('#form').addEventListener('submit', async e => {
   e.preventDefault(); const c = $('#comuna').value, q = $('#q').value.trim(); if (!c) return error('Elige una comuna.');
-  const ul = $('#resultados'); ul.innerHTML = '<li><span>buscando…</span></li>'; ul.style.display = 'block'; error('');
-  const r = await fetch(`${API}/buscar?comuna=${c}&q=${encodeURIComponent(q)}`); const rs = await r.json();
-  if (!r.ok) return error(rs.detail || 'error'); ul.innerHTML = '';
-  if (!rs.length) ul.innerHTML = '<li><span>sin resultados en esta comuna; prueba con menos palabras</span></li>';
-  rs.forEach(p => { const li = document.createElement('li');
-    li.innerHTML = `<div>${p.direccion} <small style="color:var(--t3)">· ${titulo(p.destino_desc)}${p.m2_const_na?' · '+m2(p.m2_const_na):''}</small></div><span>${p.rol}</span>`;
-    li.onclick = () => { ul.style.display = 'none'; abrir(p.comuna, p.manzana, p.predio, true); }; ul.appendChild(li); });
+  const ul = $('#resultados'); ul.innerHTML = '<li class="aviso">buscando…</li>'; ul.style.display = 'block'; error('');
+  const r = await fetch(`${API}/buscar?comuna=${c}&q=${encodeURIComponent(q)}`); const d = await r.json();
+  if (!r.ok) return error(d.detail || 'error'); ul.innerHTML = '';
+  if (!d.n) return ul.innerHTML = '<li class="aviso">sin resultados en esta comuna; prueba con menos palabras</li>';
+  const li = (cls, html, p) => { const el = document.createElement('li'); el.className = cls; el.innerHTML = html;
+    if (p) el.onclick = () => { ul.style.display = 'none'; abrir(p.comuna, p.manzana, p.predio, true); }; ul.appendChild(el); return el; };
+  const item = (p, base) => { let t = p.direccion || ''; if (base && t.startsWith(base)) t = t.slice(base.length).trim() || TIPOS[p.tipo][1];
+    li('unidad' + (p.coincide ? ' coincide' : ''), `<div>${t} <small style="color:var(--t3)">· ${titulo(p.destino_desc)}${p.m2_const_na?' · '+m2(p.m2_const_na):''}${p.m2_terreno&&!base?' · terreno '+m2(p.m2_terreno):''}${p.avaluo_total?' · '+clp(p.avaluo_total):''}</small></div><span>${p.rol}</span>`, p); };
+  if (d.truncado) li('aviso', `Más de ${d.n} resultados: se muestran los primeros. Agrega el número para afinar.`);
+  const edifs = d.edificios.map(e => ({...e, predios: d.predios.filter(p => p.edificio === e.rol)}));
+  edifs.forEach(e => { if (e.predios.filter(p => p.coincide).length >= e.n - 1) e.predios.forEach(p => p.coincide = false); });   // si coincide todo el edificio, no resaltar
+  edifs.sort((a, b) => d.predios.indexOf(a.predios[0]) - d.predios.indexOf(b.predios[0]));
+  edifs.forEach(e => {
+    const comun = e.predios.find(p => p.tipo === 'comun');
+    li('edif', `<div>${e.direccion || e.rol}<small>${e.n} roles en el edificio · ${resumenTipos(e)}${comun ? ' · clic para abrir los bienes comunes' : ''}</small></div><span>${e.rol}</span>`, comun);
+    Object.keys(TIPOS).forEach(t => { const ps = e.predios.filter(p => p.tipo === t); if (!ps.length || t === 'comun') return;
+      li('sec', `<div>${TIPOS[t][0]}</div><span>${ps.length}</span>`);
+      let piso = undefined;
+      ps.forEach(p => { if ((t === 'depto' || t === 'oficina') && p.piso !== piso) { piso = p.piso; li('piso', piso === null ? 'Sin piso en la dirección' : `Piso ${piso}`); } item(p, e.direccion); });
+    });
+  });
+  const sueltos = d.predios.filter(p => !p.edificio);
+  if (sueltos.length) { if (edifs.length) li('sec', `<div>Otros predios</div><span>${sueltos.length}</span>`); sueltos.forEach(p => item(p, null)); }
+  const primero = ul.querySelector('li.coincide'); if (primero && edifs.length) primero.scrollIntoView({block: 'center'});
 });
 $('#irrol').onclick = () => { const c = $('#comuna').value, v = $('#rolin').value.trim().match(/^(\d+)\s*-\s*(\d+)$/);
   if (!c || !v) return error('Elige la comuna y escribe el rol como manzana-predio.'); abrir(+c, +v[1], +v[2], true); };
