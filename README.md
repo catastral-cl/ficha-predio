@@ -15,7 +15,7 @@ no publica personas.
 | Construcciones | Líneas de construcción: materialidad, calidad, año, superficie | Catastro SII |
 | Polígono | Huella del predio o del edificio sobre el mapa | Catastro SII (cartografía) |
 | Compraventas del predio | Cada inscripción con fecha, monto en UF y UF/m² | F.2890 (lo que los Conservadores informan al SII) |
-| Ventas cercanas | Compraventas en un radio de 100 m a 1 km, con filtro por superficie y destino similares | F.2890 + catastro |
+| Ventas cercanas | Compraventas en un radio de 100 m a 1 km, con filtro por superficie y destino similares, o solo las otras unidades del mismo edificio (`edificio=1`) | F.2890 + catastro |
 | Norma | Zona del plan regulador y sus parámetros principales | Ordenanzas PRC/PRI/PRM |
 
 ## Qué NO muestra, a propósito
