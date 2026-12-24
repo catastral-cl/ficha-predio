@@ -1,0 +1,5 @@
+.claude/
+deploy.local.sh
+.env*
+*.key
+.DS_Store
