@@ -1,15 +1,309 @@
 <!doctype html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="icon" type="image/svg+xml" href="/favicon.svg"><title>Ficha de un predio · en construcción · catastral.cl</title>
-<meta name="robots" content="noindex">
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<title>Ficha de un predio · Espacio abierto · catastral.cl</title>
+<meta name="description" content="Todo lo público de un rol del SII en una página: avalúo y contribuciones con su serie, construcciones, polígono, compraventas inscritas, ventas cercanas y norma del plan regulador. Gratis, sin registro y sin personas.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500&family=DM+Serif+Display&display=swap" rel="stylesheet">
-<style>body{font-family:'DM Sans',system-ui,sans-serif;color:#0f172a;margin:0}.wrap{max-width:640px;margin:0 auto;padding:5rem 1.25rem}
-.k{font-size:.8rem;letter-spacing:.12em;text-transform:uppercase;color:#94a3b8}.k a{color:inherit;text-decoration:none}
-h1{font-family:'DM Serif Display',Georgia,serif;font-weight:400;font-size:2.4rem;line-height:1.1;margin:.75rem 0 1rem}p{color:#475569}
-.tag{display:inline-block;font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;padding:.2rem .5rem;border-radius:999px;background:#a3e635;margin-bottom:1rem}</style></head>
-<body><div class="wrap"><div class="k"><a href="/">espacio abierto</a> — ficha de un predio</div>
-<span class="tag">en construcción</span>
-<h1>Todo lo público de un rol, en una página</h1>
-<p>Avalúo y contribuciones con su serie, construcciones, polígono, compraventas inscritas con fecha y monto, ventas cercanas y norma del plan regulador. Gratis, sin registro y sin personas.</p>
-<p>Código y alcance en <a href="https://github.com/catastral-cl/ficha-predio" style="color:#0f172a">github.com/catastral-cl/ficha-predio</a>.</p>
-</div></body></html>
+<link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<style>
+  :root{--bg:#fff;--alt:#f1f5f9;--text:#0f172a;--t2:#475569;--t3:#94a3b8;--border:#e2e8f0;--lima:#a3e635;--sans:'DM Sans',system-ui,sans-serif;--serif:'DM Serif Display',Georgia,serif}
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{background:var(--bg);color:var(--text);font-family:var(--sans);line-height:1.5;-webkit-font-smoothing:antialiased}
+  a{color:inherit}
+  .wrap{max-width:960px;margin:0 auto;padding:2.5rem 1.25rem 4rem}
+  .kicker{display:flex;align-items:center;gap:.6rem;font-size:.8rem;letter-spacing:.12em;text-transform:uppercase;color:var(--t3);margin-bottom:1rem}
+  .kicker a{text-decoration:none}.kicker svg{width:22px;height:22px}
+  h1{font-family:var(--serif);font-weight:400;font-size:2.2rem;line-height:1.1}
+  h2{font-family:var(--serif);font-weight:400;font-size:1.5rem;line-height:1.2;margin-bottom:.35rem}
+  .lead{color:var(--t2);margin-top:.5rem;max-width:60ch}
+  /* búsqueda */
+  .buscar{margin-top:1.5rem;display:grid;grid-template-columns:220px 1fr auto;gap:.5rem}
+  .buscar select,.buscar input,.buscar button{font:inherit;padding:.65rem .8rem;border:1px solid var(--border);border-radius:6px;background:#fff}
+  .buscar button{background:var(--text);color:#fff;border-color:var(--text);cursor:pointer}
+  .buscar .rol{grid-column:1/-1;font-size:.85rem;color:var(--t3)}
+  .buscar .rol input{width:150px;padding:.3rem .5rem;margin-left:.3rem}
+  #resultados{list-style:none;margin-top:.75rem;border:1px solid var(--border);border-radius:6px;max-height:320px;overflow:auto;display:none}
+  #resultados li{padding:.55rem .8rem;border-bottom:1px solid var(--border);cursor:pointer;display:flex;justify-content:space-between;gap:1rem;font-size:.92rem}
+  #resultados li:hover{background:var(--alt)}#resultados li span{color:var(--t3);white-space:nowrap}
+  /* ficha */
+  #ficha{display:none;margin-top:2.5rem}
+  .hero{display:grid;grid-template-columns:1fr 1fr;gap:2rem;align-items:start}
+  .hero .dir{font-family:var(--serif);font-size:2rem;line-height:1.1}
+  .hero .com{color:var(--t2);margin-top:.25rem}
+  .rolbox{margin-top:1.25rem;color:var(--t3);font-size:.8rem;letter-spacing:.08em;text-transform:uppercase}
+  .rolbox b{display:block;font-family:var(--serif);font-size:1.6rem;letter-spacing:0;text-transform:none;color:var(--text)}
+  .chips{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:1rem}
+  .chips span{font-size:.8rem;padding:.25rem .6rem;background:var(--alt);border-radius:999px;color:var(--t2)}
+  #mapa{height:300px;border-radius:10px;border:1px solid var(--border);overflow:hidden}
+  .vig{margin-top:1rem;font-size:.8rem;color:var(--t3)}
+  .tabs{display:flex;gap:1.5rem;border-bottom:1px solid var(--border);margin:2.5rem 0 1.5rem;font-size:.9rem;overflow:auto}
+  .tabs a{text-decoration:none;color:var(--t2);padding:.6rem 0;white-space:nowrap}.tabs a:hover{color:var(--text)}
+  section{margin-bottom:3rem}
+  .nota{color:var(--t2);font-size:.92rem;margin-bottom:1rem;max-width:64ch}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:1rem;margin:1rem 0}
+  .kpi{border:1px solid var(--border);border-radius:8px;padding:1rem}
+  .kpi small{display:block;font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:var(--t3)}
+  .kpi b{display:block;font-family:var(--serif);font-weight:400;font-size:1.6rem;margin-top:.2rem}
+  .kpi i{font-style:normal;font-size:.8rem;color:var(--t2)}
+  .serie{margin-top:1rem}
+  .serie h3{font-size:.8rem;letter-spacing:.08em;text-transform:uppercase;color:var(--t3);margin-bottom:.5rem}
+  .barras{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;align-items:end;height:120px}
+  .barras div{background:var(--text);border-radius:3px 3px 0 0;position:relative;min-height:2px}
+  .barras div:last-child{background:var(--lima)}
+  .barras div span{position:absolute;top:-1.3rem;left:50%;transform:translateX(-50%);font-size:.62rem;color:var(--t2);white-space:nowrap;display:none}
+  .barras div:hover span,.barras div:last-child span{display:block}
+  .ejes{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;font-size:.6rem;color:var(--t3);text-align:center;margin-top:.3rem}
+  table{width:100%;border-collapse:collapse;font-size:.9rem}
+  th{font-weight:500;text-align:left;color:var(--t3);font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;padding:.5rem .4rem;border-bottom:1px solid var(--border)}
+  td{padding:.55rem .4rem;border-bottom:1px solid var(--border);vertical-align:top}
+  td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+  .tag{font-size:.7rem;padding:.1rem .45rem;border-radius:999px;background:var(--alt);color:var(--t2);white-space:nowrap}
+  .tag.ok{background:var(--lima);color:var(--text)}
+  .ctrl{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin:.75rem 0 1rem;font-size:.9rem}
+  .ctrl button{font:inherit;font-size:.85rem;padding:.35rem .7rem;border:1px solid var(--border);border-radius:999px;background:#fff;cursor:pointer}
+  .ctrl button.on{background:var(--text);color:#fff;border-color:var(--text)}
+  .vacio{color:var(--t3);font-style:italic}
+  .usos{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin:1rem 0}
+  .usos div{border:1px solid var(--border);border-radius:8px;padding:.9rem 1rem;font-size:.9rem}
+  .usos small{display:block;font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:var(--t3);margin-bottom:.3rem}
+  footer{margin-top:3rem;padding-top:1.5rem;border-top:1px solid var(--border);color:var(--t3);font-size:.85rem}
+  footer a{color:var(--t2);text-decoration:none}
+  #error{display:none;margin-top:1.5rem;padding:1rem;border:1px solid #fecaca;background:#fef2f2;border-radius:8px;color:#991b1b}
+  @media (max-width:720px){.hero,.usos{grid-template-columns:1fr}.buscar{grid-template-columns:1fr}.buscar button{width:100%}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="kicker">
+    <svg viewBox="4 2 96 96" aria-hidden="true"><g fill="none" stroke="#0f172a" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"><path d="M40 17 L60 8 L92 30 L43.7 55 Z" fill="#a3e635" stroke="none"/><path d="M12 30 L60 8 L92 30 L84 86 L18 92 Z"/><path d="M40 17 L47 89"/><path d="M43.7 55 L92 30"/></g></svg>
+    <a href="/">espacio abierto</a> — ficha de un predio
+  </div>
+  <h1>Todo lo público de un rol, en una página</h1>
+  <p class="lead">Avalúo y contribuciones con su serie, construcciones, polígono, compraventas inscritas con fecha y monto,
+  ventas cercanas y la norma del plan regulador. Gratis, sin registro y sin personas: el predio es la unidad.</p>
+
+  <form class="buscar" id="form">
+    <select id="comuna" required><option value="">Comuna…</option></select>
+    <input id="q" placeholder="Dirección (ej. Apoquindo 3001)" minlength="3" required>
+    <button type="submit">Buscar</button>
+    <div class="rol">o por rol: <input id="rolin" placeholder="manzana-predio, ej. 206-768"> <button type="button" id="irrol" style="font-size:.8rem;padding:.3rem .6rem">Abrir</button></div>
+  </form>
+  <ul id="resultados"></ul>
+  <div id="error"></div>
+
+  <div id="ficha">
+    <div class="hero">
+      <div>
+        <div class="dir" id="dir"></div>
+        <div class="com" id="com"></div>
+        <div class="rolbox">Rol de avalúo <b id="rol"></b></div>
+        <div class="chips" id="chips"></div>
+        <div class="vig" id="vig"></div>
+      </div>
+      <div id="mapa"></div>
+    </div>
+
+    <nav class="tabs">
+      <a href="#contribuciones">Contribuciones</a><a href="#construcciones">Construcciones</a><a href="#ventas">Compraventas</a>
+      <a href="#cerca">Ventas cerca</a><a href="#norma">Norma</a>
+    </nav>
+
+    <section id="contribuciones">
+      <h2>¿Cuánto paga de contribuciones?</h2>
+      <p class="nota">El SII tasa la propiedad para cobrar contribuciones. Ese avalúo fiscal <b>no es un precio de venta</b>.
+      Si el rol está exento, la contribución es cero aunque tenga avalúo.</p>
+      <div class="kpis" id="kpis"></div>
+      <div class="serie"><h3>Avalúo fiscal por semestre</h3><div class="barras" id="s_av"></div><div class="ejes" id="e_av"></div></div>
+      <div class="serie"><h3>Contribución anual por semestre (2 × semestral)</h3><div class="barras" id="s_co"></div><div class="ejes" id="e_co"></div></div>
+    </section>
+
+    <section id="construcciones">
+      <h2>Construcciones</h2>
+      <p class="nota">Líneas de construcción tal como las registra el SII en el semestre vigente: material, calidad y año de cada cuerpo construido.</p>
+      <div id="lineas"></div>
+    </section>
+
+    <section id="ventas">
+      <h2>¿En qué valor se vendió antes?</h2>
+      <p class="nota">Compraventas que los Conservadores de Bienes Raíces informan al SII (formulario 2890), con fecha y monto en UF.
+      Cuando varios roles se venden juntos por el mismo monto el mismo día (un departamento con su estacionamiento y bodega, o un paquete),
+      el monto es del conjunto, no de este rol solo: lo marcamos.</p>
+      <div id="compraventas"></div>
+    </section>
+
+    <section id="cerca">
+      <h2>¿A qué precio se vendió cerca?</h2>
+      <p class="nota">Compraventas inscritas alrededor de este predio desde 2015. Con «similar» se filtra por el mismo destino y una superficie construida parecida (±30 %).
+      Un conjunto de roles vendidos juntos aparece una sola vez con el monto del conjunto; las medianas usan solo ventas de un rol solo.</p>
+      <div class="ctrl" id="ctrl_cerca">
+        <span>Radio</span>
+        <button data-r="250">250 m</button><button data-r="500" class="on">500 m</button><button data-r="1000">1 km</button>
+        <span style="margin-left:.75rem">·</span><button id="similar" class="on">similar</button>
+      </div>
+      <div class="kpis" id="kpis_cerca"></div>
+      <div id="lista_cerca"></div>
+    </section>
+
+    <section id="norma">
+      <h2>¿Qué dice el plan regulador?</h2>
+      <p class="nota">Zona del instrumento de planificación que contiene el punto del predio y los parámetros que pudimos leer de su ordenanza.
+      Es una lectura automática de documentos públicos: confírmala con el Certificado de Informaciones Previas de la municipalidad.</p>
+      <div id="normas"></div>
+    </section>
+
+    <section id="relacionados" style="display:none">
+      <h2>Roles relacionados</h2>
+      <p class="nota">Bienes comunes y rol matriz que el SII asocia a este rol.</p>
+      <div id="rel"></div>
+    </section>
+  </div>
+
+  <footer>
+    Fuentes: catastro del SII (semestre vigente y serie desde 2018), formularios 2890 informados por los Conservadores, ordenanzas de los planes reguladores.
+    Ninguna persona: ni dueño, ni RUT, ni contactos. Código y método en <a href="https://github.com/catastral-cl/ficha-predio">github.com/catastral-cl/ficha-predio</a> ·
+    <a href="https://catastral.cl">catastral.cl</a>
+  </footer>
+</div>
+
+<script>
+const API = '/api/ficha';
+const MATERIAL = {A:'Acero',B:'Hormigón armado',C:'Albañilería',E:'Madera',F:'Adobe',G:'Perfiles metálicos',K:'Prefabricado',
+  GA:'Acero (galpón)',GB:'Hormigón armado (galpón)',GC:'Albañilería (galpón)',GE:'Madera (galpón)',GL:'Madera laminada (galpón)',GF:'Adobe (galpón)',OA:'Acero',OB:'Hormigón armado',OE:'Madera',SA:'Silo de acero',SB:'Silo de hormigón'};
+const CALIDAD = {1:'Superior',2:'Media superior',3:'Media',4:'Media inferior',5:'Inferior'};
+const DESTINO = {A:'Agrícola',B:'Agroindustrial',C:'Comercio',D:'Deporte y recreación',E:'Educación y cultura',F:'Forestal',G:'Hotel, motel',H:'Habitacional',I:'Industria',K:'Bien común',L:'Bodega y almacenaje',M:'Minería',O:'Oficina',P:'Administración pública',Q:'Culto',S:'Salud',T:'Transporte y telecomunicaciones',V:'Otros',W:'Sitio eriazo',Y:'Gallineros y otros',Z:'Estacionamiento'};
+const NORMA_NOMBRE = {coef_constructibilidad:'Coeficiente de constructibilidad',densidad_max_hab_ha:'Densidad máxima',sistemas_agrupamiento:'Sistema de agrupamiento',superficie_predial_minima_m2:'Superficie predial mínima',altura_maxima:'Altura máxima',coef_ocupacion_suelo:'Coeficiente de ocupación de suelo',antejardines:'Antejardín',distanciamientos:'Distanciamientos',adosamientos:'Adosamientos',cierros:'Cierros',rasantes:'Rasantes',estacionamientos:'Estacionamientos',frente_predial_minimo_m:'Frente predial mínimo'};
+const $ = s => document.querySelector(s);
+const clp = n => n == null ? '—' : '$' + Math.round(n).toLocaleString('es-CL');
+const uf = n => n == null ? '—' : 'UF ' + Number(n).toLocaleString('es-CL',{maximumFractionDigits:0});
+const uf2 = n => n == null ? '—' : Number(n).toLocaleString('es-CL',{maximumFractionDigits:1}) + ' UF/m²';
+const m2 = n => n == null ? '—' : Number(n).toLocaleString('es-CL',{maximumFractionDigits:0}) + ' m²';
+const fecha = s => s ? s.split('-').reverse().join('-') : '—';
+const titulo = s => (s||'').toLowerCase().replace(/(^|\s)\S/g, t => t.toUpperCase());
+const pct = (a,b) => (a && b) ? ((b/a-1)*100).toLocaleString('es-CL',{maximumFractionDigits:1,signDisplay:'always'}) + ' %' : '';
+let COMUNAS = [], ACTUAL = null, mapa = null;
+
+fetch(API + '/comunas').then(r=>r.json()).then(cs => {
+  COMUNAS = cs; const sel = $('#comuna');
+  cs.forEach(c => { const o = document.createElement('option'); o.value = c.comuna; o.textContent = titulo(c.nombre); sel.appendChild(o); });
+  const u = new URLSearchParams(location.search);
+  if (u.get('c')) sel.value = u.get('c');
+  if (u.get('c') && u.get('r')) { const [m,p] = u.get('r').split('-').map(Number); abrir(+u.get('c'), m, p, false); }
+});
+
+$('#form').addEventListener('submit', async e => {
+  e.preventDefault(); const c = $('#comuna').value, q = $('#q').value.trim(); if (!c) return error('Elige una comuna.');
+  const ul = $('#resultados'); ul.innerHTML = '<li><span>buscando…</span></li>'; ul.style.display = 'block'; error('');
+  const r = await fetch(`${API}/buscar?comuna=${c}&q=${encodeURIComponent(q)}`); const rs = await r.json();
+  if (!r.ok) return error(rs.detail || 'error'); ul.innerHTML = '';
+  if (!rs.length) ul.innerHTML = '<li><span>sin resultados en esta comuna; prueba con menos palabras</span></li>';
+  rs.forEach(p => { const li = document.createElement('li');
+    li.innerHTML = `<div>${p.direccion} <small style="color:var(--t3)">· ${titulo(p.destino_desc)}${p.m2_const_na?' · '+m2(p.m2_const_na):''}</small></div><span>${p.rol}</span>`;
+    li.onclick = () => { ul.style.display = 'none'; abrir(p.comuna, p.manzana, p.predio, true); }; ul.appendChild(li); });
+});
+$('#irrol').onclick = () => { const c = $('#comuna').value, v = $('#rolin').value.trim().match(/^(\d+)\s*-\s*(\d+)$/);
+  if (!c || !v) return error('Elige la comuna y escribe el rol como manzana-predio.'); abrir(+c, +v[1], +v[2], true); };
+function error(m){ const e = $('#error'); e.textContent = m; e.style.display = m ? 'block' : 'none'; }
+
+async function abrir(c, m, p, pushUrl){
+  error(''); const r = await fetch(`${API}/rol/${c}/${m}/${p}`);
+  if (!r.ok) { const j = await r.json().catch(()=>({})); return error(j.detail || 'No se pudo abrir el rol.'); }
+  const d = await r.json(); ACTUAL = d; const P = d.predio;
+  if (pushUrl) history.pushState({}, '', `?c=${c}&r=${m}-${p}`);
+  $('#ficha').style.display = 'block';
+  $('#dir').textContent = titulo(P.direccion || 'Sin dirección en el SII');
+  $('#com').textContent = titulo(P.nombre_comuna) + (P.region ? ' · ' + P.region : '');
+  $('#rol').textContent = `${m}-${p}`;
+  const chips = [titulo(P.destino_desc), P.m2_const_na ? m2(P.m2_const_na) + ' construidos' : null, P.m2_terreno ? m2(P.m2_terreno) + ' de terreno' : null,
+    P.anio_const_min ? 'Año ' + P.anio_const_min + (P.anio_const_max && P.anio_const_max !== P.anio_const_min ? '–' + P.anio_const_max : '') : null,
+    P.pisos_max ? P.pisos_max + ' pisos' : null, P.status === 'PRE_ROL_SII' ? 'Pre-rol SII' : null, P.roles_en_predio > 1 ? P.roles_en_predio + ' roles en el predio' : null].filter(Boolean);
+  $('#chips').innerHTML = chips.map(x => `<span>${x}</span>`).join('');
+  $('#vig').textContent = d.vigencia.leyenda_ficha || d.vigencia.vigencia_texto || '';
+  pintarMapa(P);
+  // contribuciones
+  const anual = P.contrib_sem != null ? P.contrib_sem * 2 : null;
+  const s0 = d.serie[0], sN = d.serie[d.serie.length-1];
+  $('#kpis').innerHTML = `
+    <div class="kpi"><small>Contribuciones · ${d.vigencia.semestre}</small><b>${anual == null ? '—' : clp(anual) + ' al año'}</b><i>${anual ? clp(P.contrib_sem) + ' por semestre' : (P.avaluo_exento ? 'exento' : '')}</i></div>
+    <div class="kpi"><small>Avalúo fiscal</small><b>${clp(P.avaluo_total)}</b><i>${s0 && s0.dc_avaluo_fiscal ? pct(s0.dc_avaluo_fiscal, P.avaluo_total) + ' desde ' + s0.periodo : ''}</i></div>
+    <div class="kpi"><small>Avalúo exento</small><b>${clp(P.avaluo_exento)}</b><i>${P.avaluo_afecto != null ? 'afecto ' + clp(P.avaluo_afecto) : ''}</i></div>`;
+  barras('#s_av', '#e_av', d.serie, s => s.dc_avaluo_fiscal ?? s.rc_avaluo_total, clp);
+  barras('#s_co', '#e_co', d.serie, s => s.dc_contribucion_semestral != null ? s.dc_contribucion_semestral * 2 : (s.rc_cuota_trimestral != null ? s.rc_cuota_trimestral * 4 : null), clp);
+  // construcciones
+  $('#lineas').innerHTML = d.lineas.length ? tabla(['#','Material','Calidad','Año','Superficie','Destino','Pisos','Condición'],
+    d.lineas.map(l => [l.correlativo, (MATERIAL[l.material] || l.material || '—') + ` <span class="tag">${l.material||''}</span>`, (CALIDAD[l.calidad] || l.calidad || '—') + (l.calidad ? ` <span class="tag">${l.calidad}</span>` : ''),
+      l.anio_construccion || '—', m2(l.sup_construida), DESTINO[l.destino_linea] || l.destino_linea || '—', l.n_pisos || '—', l.condicion_especial || '']), [4])
+    : '<p class="vacio">Sin líneas de construcción en el SII (terreno sin edificación declarada).</p>';
+  // compraventas del rol
+  const V = d.compraventas;
+  $('#compraventas').innerHTML = V.length ? `<p class="nota">Este rol tiene <b>${V.length}</b> compraventa${V.length>1?'s':''} inscrita${V.length>1?'s':''} en nuestra base.</p>` +
+    tabla(['Fecha','Monto','UF/m² construido','Detalle'], V.map(v => [fecha(v.fecha), uf(v.monto_uf_norm) + (v.uf_imputada ? ' <span class="tag">UF imputada</span>' : ''), v.es_paquete_calc ? '—' : uf2(v.uf_m2_const),
+      v.es_paquete_calc ? `<span class="tag">conjunto de ${v.n_roles_mismo_monto} roles</span>` : '<span class="tag ok">rol solo</span>']), [1,2])
+    : '<p class="vacio">Sin compraventas inscritas para este rol en nuestra base (formularios 2890 hasta marzo de 2026).</p>';
+  // relacionados
+  const R = d.relacionados; $('#relacionados').style.display = R.length ? 'block' : 'none';
+  $('#rel').innerHTML = R.map(x => `<span class="tag" style="margin-right:.4rem"><a href="?c=${x.comuna}&r=${x.manzana}-${x.predio}" onclick="abrir(${x.comuna},${x.manzana},${x.predio},true);return false">${x.rol}</a> · ${x.tipo === 'padre' ? 'rol matriz' : 'bien común'}</span>`).join('');
+  // norma
+  const N = d.norma;
+  if (!N) { $('#normas').innerHTML = `<p class="vacio">${d.cobertura_normas && d.cobertura_normas.estado !== 'con_normas' ? 'Esta comuna no tiene ordenanza cargada (' + d.cobertura_normas.estado.replace(/_/g,' ') + ').' : 'El punto del predio no cae en ninguna zona cargada del plan regulador.'}</p>`; }
+  else {
+    const z = N.zona;
+    $('#normas').innerHTML = `<div class="kpi" style="margin-top:.5rem"><small>${z.instrumento || 'Plan regulador'} · zona</small><b style="font-size:1.3rem">${z.zona}</b><i>${z.nombre && z.nombre !== z.zona ? z.nombre.replace(z.zona,'').trim() : ''}</i></div>
+      <div class="usos"><div><small>Usos permitidos</small>${z.uperm || '—'}</div><div><small>Usos prohibidos</small>${z.uproh || '—'}</div></div>` +
+      (N.normas.length ? tabla(['Zona','Parámetro','Valor','Referencia'], N.normas.map(n => [n.zona, NORMA_NOMBRE[n.norma] || n.norma, (n.valor||'—') + (n.unidad ? ' ' + n.unidad : ''), n.referencia || (n.etiqueta !== n.norma ? n.etiqueta : '')]))
+        : '<p class="vacio">Parámetros de esta zona todavía no leídos de la ordenanza.</p>');
+  }
+  cerca(); if (pushUrl) window.scrollTo({top: $('#ficha').offsetTop - 20, behavior: 'smooth'});
+}
+
+function tabla(cols, filas, numericas=[]){ return `<table><thead><tr>${cols.map((c,i)=>`<th${numericas.includes(i)?' class="n"':''}>${c}</th>`).join('')}</tr></thead><tbody>${filas.map(f=>`<tr>${f.map((v,i)=>`<td${numericas.includes(i)?' class="n"':''}>${v ?? '—'}</td>`).join('')}</tr>`).join('')}</tbody></table>`; }
+function barras(sel, ejes, serie, f, fmt){
+  const vals = serie.map(f); const max = Math.max(...vals.filter(v => v != null), 1);
+  $(sel).innerHTML = serie.map((s,i) => `<div style="height:${vals[i] == null ? 0 : Math.max(2, vals[i]/max*100)}%" title="${s.periodo}: ${fmt(vals[i])}"><span>${fmt(vals[i])}</span></div>`).join('');
+  $(ejes).innerHTML = serie.map(s => `<div>${s.periodo.replace('S',' S')}</div>`).join('');
+}
+
+let radio = 500, similar = true;
+$('#ctrl_cerca').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
+  if (b.id === 'similar') { similar = !similar; b.classList.toggle('on', similar); }
+  else { radio = +b.dataset.r; $('#ctrl_cerca').querySelectorAll('[data-r]').forEach(x => x.classList.toggle('on', x === b)); }
+  cerca(); });
+async function cerca(){
+  if (!ACTUAL) return; const P = ACTUAL.predio;
+  const r = await fetch(`${API}/cerca/${P.comuna}/${P.manzana}/${P.predio}?radio=${radio}&similar=${similar?1:0}`);
+  if (!r.ok) { $('#lista_cerca').innerHTML = '<p class="vacio">Este rol no tiene coordenada; no se pueden buscar ventas cercanas.</p>'; $('#kpis_cerca').innerHTML=''; return; }
+  const d = await r.json(); const solos = d.ventas.filter(v => !v.es_paquete_calc && v.uf_m2_const);
+  const med = a => { if (!a.length) return null; const s = [...a].sort((x,y)=>x-y); return s[Math.floor(s.length/2)]; };
+  $('#kpis_cerca').innerHTML = `<div class="kpi"><small>Operaciones a ${radio} m</small><b>${d.n}${d.n >= 600 ? '+' : ''}</b><i>${similar ? 'mismo destino y superficie parecida' : 'todos los destinos'}</i></div>
+    <div class="kpi"><small>Mediana UF/m² construido</small><b>${solos.length ? uf2(med(solos.map(v=>v.uf_m2_const))).replace(' UF/m²','') : '—'}</b><i>${solos.length} ventas de un rol solo</i></div>
+    <div class="kpi"><small>Mediana del monto</small><b>${solos.length ? uf(med(solos.map(v=>v.monto_uf_norm))) : '—'}</b><i>sin conjuntos de roles</i></div>`;
+  $('#lista_cerca').innerHTML = d.n ? tabla(['Fecha','Dirección','Destino','Const.','Año','Monto','UF/m²','Dist.'], d.ventas.slice(0,150).map(v => [fecha(v.fecha),
+      `<a href="?c=${P.comuna}&r=${v.manzana}-${v.predio}" onclick="abrir(${P.comuna},${v.manzana},${v.predio},true);return false" style="text-decoration:none">${titulo(v.direccion||'—')}</a>`,
+      titulo(v.destino_desc), m2(v.m2_const_na), v.anio_const_min || '—', uf(v.monto_uf_norm) + (v.es_paquete_calc ? ` <span class="tag" title="monto del conjunto de ${v.n_roles_mismo_monto} roles vendidos juntos; ${v.roles_en_radio} de ellos en este radio">conjunto de ${v.n_roles_mismo_monto} roles</span>` : ''),
+      v.es_paquete_calc ? '—' : uf2(v.uf_m2_const).replace(' UF/m²',''), Math.round(v.dist_m) + ' m']), [3,5,6,7]) + (d.n > 150 ? `<p class="nota" style="margin-top:.5rem">Se muestran las 150 más recientes de ${d.n}.</p>` : '')
+    : '<p class="vacio">Sin compraventas en este radio con estos filtros.</p>';
+}
+
+function pintarMapa(P){
+  const centro = P.lon && P.lat ? [P.lon, P.lat] : [-70.65, -33.45];
+  if (!mapa) { mapa = new maplibregl.Map({container: 'mapa', style: 'https://tiles.openfreemap.org/styles/positron', center: centro, zoom: 17, attributionControl: {compact: true}});
+    mapa.addControl(new maplibregl.NavigationControl({showCompass:false}), 'top-left');
+    mapa.on('load', () => { mapa.addSource('p', {type:'geojson', data: {type:'FeatureCollection', features: []}});
+      mapa.addLayer({id:'pf', type:'fill', source:'p', paint:{'fill-color':'#a3e635','fill-opacity':.45}});
+      mapa.addLayer({id:'pl', type:'line', source:'p', paint:{'line-color':'#0f172a','line-width':2}});
+      mapa.addSource('pt', {type:'geojson', data: {type:'FeatureCollection', features: []}});
+      mapa.addLayer({id:'ptc', type:'circle', source:'pt', paint:{'circle-radius':6,'circle-color':'#0f172a','circle-stroke-color':'#fff','circle-stroke-width':2}});
+      pintarMapa(P); }); return; }
+  if (!mapa.getSource('p')) return;
+  mapa.getSource('p').setData(P.geometria ? {type:'Feature', geometry: P.geometria, properties:{}} : {type:'FeatureCollection', features: []});
+  mapa.getSource('pt').setData(P.lat ? {type:'Feature', geometry:{type:'Point', coordinates:[P.lon, P.lat]}, properties:{}} : {type:'FeatureCollection', features: []});
+  if (P.geometria) { const b = new maplibregl.LngLatBounds(); JSON.stringify(P.geometria.coordinates).match(/\[-?\d+\.?\d*,-?\d+\.?\d*\]/g).forEach(s => b.extend(JSON.parse(s))); mapa.fitBounds(b, {padding: 40, maxZoom: 18, duration: 0}); }
+  else mapa.jumpTo({center: centro, zoom: 17});
+}
+</script>
+</body>
+</html>

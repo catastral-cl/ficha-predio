@@ -1,7 +1,7 @@
 # Ficha de un predio
 
 Parte del [Espacio abierto](https://github.com/catastral-cl/espacio-abierto) de [catastral.cl](https://catastral.cl).
-**Estado: en construcción.** Se servirá en `lab.catastral.cl/ficha`.
+**En línea: https://lab.catastral.cl/ficha** (desde el 24-12-2026). Ejemplo: [Apoquindo 3001, estacionamiento 15](https://lab.catastral.cl/ficha?c=15108&r=206-768).
 
 Todo lo público de un rol del SII en una sola página, gratis y sin registro. La unidad es el predio; la ficha
 no publica personas.
@@ -26,9 +26,22 @@ no publica personas.
 
 ## Cómo funciona
 
-- `web/`: la página estática que se publica en `lab.catastral.cl/ficha`.
-- `api/`: el servicio que responde la ficha por rol a partir de las bases de catastral.cl (en construcción).
-- `METODOLOGIA.md`: definiciones, fuentes y salvedades de cada bloque (en construcción).
+- `etl/build_ficha_db.py`: arma `ficha.duckdb` (≈15 GB) desde las bases de catastral.cl: catastro 2026S2 con polígonos (10,1 M roles),
+  serie 2018S1→2026S2 (155 M filas), líneas de construcción (12,6 M), formularios 2890 (3,1 M, corte marzo 2026), zonas y normas de los
+  planes reguladores. Corre en el servidor de datos; los datos masivos no van al repositorio.
+- `api/ficha_api.py`: servicio FastAPI + DuckDB (solo lectura) que responde en `/api/ficha/…`: `comunas`, `buscar`, `rol`, `cerca`.
+  Una ficha completa responde en ~75 ms.
+- `web/index.html`: la página, estática, que consume la API (MapLibre con mapa base de OpenFreeMap).
+- `deploy.sh`: publica web y API; el servidor se pasa por `DEPLOY_HOST`, nunca va en el repositorio.
+
+## Decisiones que conviene conocer
+
+- **Conjuntos de roles.** Cuando varios roles se venden juntos el mismo día por el mismo monto (departamento + estacionamiento + bodega,
+  o un paquete de una inmobiliaria), el F.2890 repite el monto en cada rol. La ficha lo marca y en «ventas cerca» muestra el conjunto una sola
+  vez; las medianas usan solo ventas de un rol solo. Montos bajo 5 UF se tratan como no informados.
+- **Norma.** La zona sale de un punto en polígono sobre las capas IPT; los parámetros, de la lectura automática de las ordenanzas
+  (se cruzan por el código de zona completo y por sus partes uso/edificación). Cuando no hay cruce se muestran igual los usos permitidos y prohibidos.
+- **Contribución anual** = 2 × la contribución semestral que informa el SII; si el rol está exento es cero aunque tenga avalúo.
 
 El avalúo fiscal no es un precio de venta: lo fija el SII para cobrar contribuciones.
 
