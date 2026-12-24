@@ -26,7 +26,7 @@
   .buscar select,.buscar input,.buscar button{font:inherit;padding:.65rem .8rem;border:1px solid var(--border);border-radius:6px;background:#fff}
   .buscar button{background:var(--text);color:#fff;border-color:var(--text);cursor:pointer}
   .buscar .rol{grid-column:1/-1;font-size:.85rem;color:var(--t3)}
-  .buscar .rol input{width:150px;padding:.3rem .5rem;margin-left:.3rem}
+  .buscar .rol{display:flex;align-items:center;gap:.4rem;flex-wrap:wrap}.buscar .rol input{width:190px;padding:.45rem .6rem}.buscar .rol button{padding:.45rem .8rem;font-size:.85rem}
   #resultados{list-style:none;margin-top:.75rem;border:1px solid var(--border);border-radius:6px;max-height:70vh;overflow:auto;display:none}
   #resultados li{padding:.5rem .8rem;border-bottom:1px solid var(--border);cursor:pointer;display:flex;justify-content:space-between;gap:1rem;font-size:.92rem}
   #resultados li:hover{background:var(--alt)}#resultados li span{color:var(--t3);white-space:nowrap}
@@ -37,9 +37,9 @@
   #resultados li.unidad{padding-left:1.6rem}#resultados li.coincide{background:#f7fee7;box-shadow:inset 3px 0 0 #a3e635}
   #resultados li.aviso{cursor:default;color:var(--t3);font-size:.85rem}
   /* ficha */
-  #ficha{display:none;margin-top:2.5rem}
+  #ficha{display:none;margin-top:2.5rem;transition:opacity .15s}#ficha.cargando{opacity:.45;pointer-events:none}body.ocupado{cursor:progress}
   .hero{display:grid;grid-template-columns:1fr 1fr;gap:2rem;align-items:start}
-  .hero .dir{font-family:var(--serif);font-size:2rem;line-height:1.1}
+  .hero .dir{font-family:var(--serif);font-size:2rem;line-height:1.1;overflow-wrap:anywhere}
   .hero .com{color:var(--t2);margin-top:.25rem}
   .rolbox{margin-top:1.25rem;color:var(--t3);font-size:.8rem;letter-spacing:.08em;text-transform:uppercase}
   .rolbox b{display:block;font-family:var(--serif);font-size:1.6rem;letter-spacing:0;text-transform:none;color:var(--text)}
@@ -47,12 +47,12 @@
   .chips span{font-size:.8rem;padding:.25rem .6rem;background:var(--alt);border-radius:999px;color:var(--t2)}
   #mapa{height:300px;border-radius:10px;border:1px solid var(--border);overflow:hidden}
   .vig{margin-top:1rem;font-size:.8rem;color:var(--t3)}
-  .tabs{display:flex;gap:1.5rem;border-bottom:1px solid var(--border);margin:2.5rem 0 1.5rem;font-size:.9rem;overflow:auto}
-  .tabs a{text-decoration:none;color:var(--t2);padding:.6rem 0;white-space:nowrap}.tabs a:hover{color:var(--text)}
+  .tabs{display:flex;gap:1.5rem;border-bottom:1px solid var(--border);margin:2.5rem 0 1.5rem;font-size:.9rem;overflow:auto;position:sticky;top:0;background:rgba(255,255,255,.96);backdrop-filter:blur(6px);z-index:5}
+  .tabs a{text-decoration:none;color:var(--t2);padding:.7rem 0;white-space:nowrap;border-bottom:2px solid transparent;margin-bottom:-1px}.tabs a:hover{color:var(--text)}.tabs a.on{color:var(--text);border-bottom-color:var(--lima)}
   section{margin-bottom:3rem}
   .nota{color:var(--t2);font-size:.92rem;margin-bottom:1rem;max-width:64ch}
   .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:1rem;margin:1rem 0}
-  .kpi{border:1px solid var(--border);border-radius:8px;padding:1rem}
+  .kpi{border:1px solid var(--border);border-radius:8px;padding:1rem;background:#fff;box-shadow:0 1px 2px rgba(15,23,42,.04),0 6px 16px rgba(15,23,42,.05)}
   .kpi small{display:block;font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:var(--t3)}
   .kpi b{display:block;font-family:var(--serif);font-weight:400;font-size:1.6rem;margin-top:.2rem}
   .kpi i{font-style:normal;font-size:.8rem;color:var(--t2)}
@@ -61,14 +61,15 @@
   .barras{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;align-items:end;height:120px}
   .barras div{background:var(--text);border-radius:3px 3px 0 0;position:relative;min-height:2px}
   .barras div:last-child{background:var(--lima)}
-  .barras div span{position:absolute;top:-1.3rem;left:50%;transform:translateX(-50%);font-size:.62rem;color:var(--t2);white-space:nowrap;display:none}
+  .barras div span{position:absolute;top:-1.3rem;left:50%;transform:translateX(-50%);font-size:.7rem;color:var(--t2);white-space:nowrap;display:none}
   .barras div:hover span,.barras div:last-child span{display:block}
-  .ejes{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;font-size:.6rem;color:var(--t3);text-align:center;margin-top:.3rem}
+  .ejes{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;font-size:.68rem;color:var(--t3);text-align:center;margin-top:.3rem}
   table{width:100%;border-collapse:collapse;font-size:.9rem}
-  th{font-weight:500;text-align:left;color:var(--t3);font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;padding:.5rem .4rem;border-bottom:1px solid var(--border)}
+  th{position:sticky;top:var(--tabs-h,0px);background:#fff;z-index:1;font-weight:500;text-align:left;color:var(--t3);font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;padding:.5rem .4rem;border-bottom:1px solid var(--border)}
   td{padding:.55rem .4rem;border-bottom:1px solid var(--border);vertical-align:top}
   td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
   .tag{font-size:.7rem;padding:.1rem .45rem;border-radius:999px;background:var(--alt);color:var(--t2);white-space:nowrap}
+  
   .tag.ok{background:var(--lima);color:var(--text)}
   .ctrl{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin:.75rem 0 1rem;font-size:.9rem}
   .ctrl button{font:inherit;font-size:.85rem;padding:.35rem .7rem;border:1px solid var(--border);border-radius:999px;background:#fff;cursor:pointer}
@@ -80,7 +81,7 @@
   footer{margin-top:3rem;padding-top:1.5rem;border-top:1px solid var(--border);color:var(--t3);font-size:.85rem}
   footer a{color:var(--t2);text-decoration:none}
   #error{display:none;margin-top:1.5rem;padding:1rem;border:1px solid #fecaca;background:#fef2f2;border-radius:8px;color:#991b1b}
-  @media (max-width:720px){.hero,.usos{grid-template-columns:1fr}.buscar{grid-template-columns:1fr}.buscar button{width:100%}}
+  @media (max-width:720px){.tabla{overflow-x:auto;-webkit-overflow-scrolling:touch}th{position:static}.hero,.usos{grid-template-columns:1fr}.buscar{grid-template-columns:1fr}.buscar button{width:100%}}
 </style>
 </head>
 <body>
@@ -97,7 +98,7 @@
     <select id="comuna" required><option value="">Comuna…</option></select>
     <input id="q" placeholder="Dirección (ej. Apoquindo 3001)" minlength="3" required>
     <button type="submit">Buscar</button>
-    <div class="rol">o por rol: <input id="rolin" placeholder="manzana-predio, ej. 206-768"> <button type="button" id="irrol" style="font-size:.8rem;padding:.3rem .6rem">Abrir</button></div>
+    <div class="rol">o por rol: <input id="rolin" placeholder="manzana-predio, ej. 206-768"> <button type="button" id="irrol">Abrir</button></div>
   </form>
   <ul id="resultados"></ul>
   <div id="error"></div>
@@ -229,14 +230,21 @@ $('#form').addEventListener('submit', async e => {
   });
   const sueltos = d.predios.filter(p => !p.edificio);
   if (sueltos.length) { if (edifs.length) li('sec', `<div>Otros predios</div><span>${sueltos.length}</span>`); sueltos.forEach(p => item(p, null)); }
+  const cab = ul.querySelector('li.edif'); if (cab) ul.querySelectorAll('li.sec').forEach(x => x.style.top = cab.offsetHeight + 'px');
   const primero = ul.querySelector('li.coincide'); if (primero && edifs.length) primero.scrollIntoView({block: 'center'});
 });
+// sección activa en las pestañas y alto de la barra para las cabeceras de tabla
+const tabsEl = document.querySelector('.tabs'); const setTabsH = () => document.documentElement.style.setProperty('--tabs-h', tabsEl.offsetHeight + 'px');
+setTabsH(); addEventListener('resize', setTabsH);
+const io = new IntersectionObserver(es => { es.forEach(en => { if (en.isIntersecting) tabsEl.querySelectorAll('a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + en.target.id)); }); }, {rootMargin: '-20% 0px -70% 0px'});
+document.querySelectorAll('#ficha section[id]').forEach(sx => io.observe(sx));
 $('#irrol').onclick = () => { const c = $('#comuna').value, v = $('#rolin').value.trim().match(/^(\d+)\s*-\s*(\d+)$/);
   if (!c || !v) return error('Elige la comuna y escribe el rol como manzana-predio.'); abrir(+c, +v[1], +v[2], true); };
 function error(m){ const e = $('#error'); e.textContent = m; e.style.display = m ? 'block' : 'none'; }
 
 async function abrir(c, m, p, pushUrl){
-  error(''); const r = await fetch(`${API}/rol/${c}/${m}/${p}`);
+  error(''); document.body.classList.add('ocupado'); $('#ficha').classList.add('cargando');
+  const r = await fetch(`${API}/rol/${c}/${m}/${p}`).finally(() => { document.body.classList.remove('ocupado'); $('#ficha').classList.remove('cargando'); });
   if (!r.ok) { const j = await r.json().catch(()=>({})); return error(j.detail || 'No se pudo abrir el rol.'); }
   const d = await r.json(); ACTUAL = d; const P = d.predio;
   if (pushUrl) history.pushState({}, '', `?c=${c}&r=${m}-${p}`);
@@ -286,7 +294,7 @@ async function abrir(c, m, p, pushUrl){
   cerca(); if (pushUrl) window.scrollTo({top: $('#ficha').offsetTop - 20, behavior: 'smooth'});
 }
 
-function tabla(cols, filas, numericas=[]){ return `<table><thead><tr>${cols.map((c,i)=>`<th${numericas.includes(i)?' class="n"':''}>${c}</th>`).join('')}</tr></thead><tbody>${filas.map(f=>`<tr>${f.map((v,i)=>`<td${numericas.includes(i)?' class="n"':''}>${v ?? '—'}</td>`).join('')}</tr>`).join('')}</tbody></table>`; }
+function tabla(cols, filas, numericas=[]){ return `<div class="tabla"><table><thead><tr>${cols.map((c,i)=>`<th${numericas.includes(i)?' class="n"':''}>${c}</th>`).join('')}</tr></thead><tbody>${filas.map(f=>`<tr>${f.map((v,i)=>`<td${numericas.includes(i)?' class="n"':''}>${v ?? '—'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`; }
 function barras(sel, ejes, serie, f, fmt){
   const vals = serie.map(f); const max = Math.max(...vals.filter(v => v != null), 1);
   $(sel).innerHTML = serie.map((s,i) => `<div style="height:${vals[i] == null ? 0 : Math.max(2, vals[i]/max*100)}%" title="${s.periodo}: ${fmt(vals[i])}"><span>${fmt(vals[i])}</span></div>`).join('');
@@ -309,8 +317,8 @@ async function cerca(){
     <div class="kpi"><small>Mediana del monto</small><b>${solos.length ? uf(med(solos.map(v=>v.monto_uf_norm))) : '—'}</b><i>sin conjuntos de roles</i></div>`;
   $('#lista_cerca').innerHTML = d.n ? tabla(['Fecha','Dirección','Destino','Const.','Año','Monto','UF/m²','Dist.'], d.ventas.slice(0,150).map(v => [fecha(v.fecha),
       `<a href="?c=${P.comuna}&r=${v.manzana}-${v.predio}" onclick="abrir(${P.comuna},${v.manzana},${v.predio},true);return false" style="text-decoration:none">${titulo(v.direccion||'—')}</a>`,
-      titulo(v.destino_desc), m2(v.m2_const_na), v.anio_const_min || '—', uf(v.monto_uf_norm) + (v.es_paquete_calc ? ` <span class="tag" title="monto del conjunto de ${v.n_roles_mismo_monto} roles vendidos juntos; ${v.roles_en_radio} de ellos en este radio">conjunto de ${v.n_roles_mismo_monto} roles</span>` : ''),
-      v.es_paquete_calc ? '—' : uf2(v.uf_m2_const).replace(' UF/m²',''), Math.round(v.dist_m) + ' m']), [3,5,6,7]) + (d.n > 150 ? `<p class="nota" style="margin-top:.5rem">Se muestran las 150 más recientes de ${d.n}.</p>` : '')
+      titulo(v.destino_desc), m2(v.m2_const_na), v.anio_const_min || '—', uf(v.monto_uf_norm),
+      v.es_paquete_calc ? `<span class="tag" title="monto del conjunto de ${v.n_roles_mismo_monto} roles vendidos juntos; ${v.roles_en_radio} de ellos en este radio">conjunto de ${v.n_roles_mismo_monto} roles</span>` : uf2(v.uf_m2_const).replace(' UF/m²',''), v.dist_m < 1 ? '<span class="tag ok">este edificio</span>' : Math.round(v.dist_m) + ' m']), [3,5,6,7]) + (d.n > 150 ? `<p class="nota" style="margin-top:.5rem">Se muestran las 150 más recientes de ${d.n}.</p>` : '')
     : '<p class="vacio">Sin compraventas en este radio con estos filtros.</p>';
 }
 
