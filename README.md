@@ -32,7 +32,9 @@ no publica personas.
 - `api/ficha_api.py`: servicio FastAPI + DuckDB (solo lectura) que responde en `/api/ficha/…`: `comunas`, `buscar`, `rol`, `cerca`. `buscar` devuelve, cuando la dirección cae en un edificio (bien común `dc_bc1`), el edificio completo: bienes comunes, departamentos y oficinas por piso, locales, bodegas y estacionamientos.
   Una ficha completa responde en ~75 ms.
   La API es pública pero con un límite por IP en nginx (90 peticiones por minuto con ráfaga de 30; excedido responde 429), para que el servicio
-  siga gratis sin que un barrido masivo lo tumbe. Para datos en volumen están las bases y la API de catastral.cl.
+  siga gratis sin que un barrido masivo lo tumbe. Además, la API cuenta por IP y día: **100 fichas** (`rol`) y 300 consultas de ventas
+  cercanas (`cerca`); al pasarse responde 429 con las vías para datos en volumen (licencia académica, comprar comuna/región/país, catastro
+  básico gratuito del SII, plan de plataforma). Se ajusta con `--cuota` y `--cuota-cerca`; 0 las desactiva.
 - `web/index.html`: la página, estática, que consume la API (MapLibre con mapa base de OpenFreeMap).
 - `deploy.sh`: publica web y API; el servidor se pasa por `DEPLOY_HOST`, nunca va en el repositorio.
 

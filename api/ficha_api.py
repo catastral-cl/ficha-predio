@@ -7,8 +7,8 @@
   GET /api/ficha/cerca/{comuna}/{manzana}/{predio}?radio=500&similar=1&edificio=0   compraventas cercanas (100–1000 m); edificio=1 = solo el mismo edificio
   GET /api/ficha/salud
 """
-import argparse, json, math, re, threading, time, unicodedata
-from fastapi import FastAPI, HTTPException, Query
+import argparse, datetime, json, math, re, threading, time, unicodedata, zoneinfo
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import Response
 import duckdb
 
@@ -17,6 +17,8 @@ ap.add_argument("--db", required=True)
 ap.add_argument("--puerto", type=int, default=8650)
 ap.add_argument("--hilos", type=int, default=2)
 ap.add_argument("--extensiones", default=None, help="carpeta de extensiones de DuckDB (spatial); por defecto la del usuario")
+ap.add_argument("--cuota", type=int, default=100, help="fichas gratuitas por IP y día (hora de Santiago); 0 = sin cuota")
+ap.add_argument("--cuota-cerca", type=int, default=300, help="consultas de ventas cerca por IP y día; 0 = sin cuota")
 args, _ = ap.parse_known_args()
 
 con = duckdb.connect(args.db, read_only=True)
@@ -29,6 +31,32 @@ COMUNAS = con.execute("select comuna, any_value(nombre_comuna) nombre, any_value
 COMUNAS = [dict(comuna=c, nombre=n, region=r, n=k) for c, n, r, k in COMUNAS]
 
 app = FastAPI(title="Ficha de un predio · catastral.cl", docs_url=None, redoc_url=None, openapi_url=None)
+
+# Cuota diaria por IP (decisión de Cris, 25-12-2026): 100 fichas gratuitas al día; para más, las vías de catastral.cl.
+# En memoria: se reinicia con el servicio y a medianoche de Santiago. La IP real la pone nginx en X-Real-IP (tras Cloudflare).
+SANTIAGO = zoneinfo.ZoneInfo("America/Santiago")
+ALTERNATIVAS = [
+    dict(texto="licencia académica gratuita", url="https://catastral.cl/academico"),
+    dict(texto="comprar una comuna, una región o el país", url="https://catastral.cl/comprar"),
+    dict(texto="descargar el catastro básico gratuito del SII", url="https://www.sii.cl/servicios_online/1048-cartografia_digital-.html"),
+    dict(texto="un plan de la plataforma", url="https://catastral.cl/precios"),
+]
+_cuotas = {}   # (fecha, ip, clase) -> n
+_cuota_lock = threading.Lock()
+def cuota(req: Request, clase: str, tope: int):
+    """Cuenta una consulta de la IP y lanza 429 si pasó el tope del día. Devuelve (usadas, tope)."""
+    if not tope: return None
+    ip = (req.headers.get("x-real-ip") or (req.client.host if req.client else "?")).strip()
+    hoy = datetime.datetime.now(SANTIAGO).date().isoformat()
+    with _cuota_lock:
+        for k in [k for k in _cuotas if k[0] != hoy]: del _cuotas[k]
+        n = _cuotas.get((hoy, ip, clase), 0) + 1
+        _cuotas[(hoy, ip, clase)] = n
+    if n > tope:
+        raise HTTPException(429, dict(mensaje=f"Llegaste a las {tope} {'fichas' if clase == 'ficha' else 'consultas de ventas cercanas'} gratuitas de hoy desde esta conexión. "
+                                              "El espacio abierto es para consultar predios de a uno; si necesitas datos en volumen tienes estas vías:",
+                                      alternativas=ALTERNATIVAS, cuota=dict(dia=tope, usadas=n - 1)))
+    return dict(dia=tope, usadas=n)
 
 def q(sql, params=()):
     with lock:
@@ -165,8 +193,8 @@ def buscar(comuna: int, q_: str = Query(alias="q", min_length=3, max_length=80),
     return J({"n": len(out), "truncado": truncado, "expandido": expandido, "edificios": list(edificios.values()), "predios": out})
 
 @app.get("/api/ficha/rol/{comuna}/{manzana}/{predio}")
-def ficha(comuna: int, manzana: int, predio: int):
-    t0 = time.time()
+def ficha(req: Request, comuna: int, manzana: int, predio: int):
+    t0 = time.time(); c_ = cuota(req, "ficha", args.cuota)
     p = q(f"select {PRED_COLS}, case when geometry is not null then ST_AsGeoJSON(ST_GeomFromWKB(geometry)) end as geojson from predios where comuna=? and manzana=? and predio=?", (comuna, manzana, predio))
     if not p: raise HTTPException(404, "rol no encontrado en el catastro 2026S2")
     p = p[0]; geo = p.pop("geojson", None)
@@ -200,12 +228,13 @@ def ficha(comuna: int, manzana: int, predio: int):
         c, m, r = p.get(f"{pref}_comuna"), p.get(f"{pref}_manzana"), p.get(f"{pref}_predio")
         if m and r: bienes.append(dict(tipo=pref.replace("dc_", ""), comuna=c or comuna, manzana=m, predio=r, rol=rol_txt(m, r)))
     return J({"predio": p, "serie": serie, "lineas": lineas, "compraventas": ventas, "norma": norma,
-                         "cobertura_normas": cob[0] if cob else None, "relacionados": bienes, "vigencia": META, "ms": round((time.time()-t0)*1000)})
+                         "cobertura_normas": cob[0] if cob else None, "relacionados": bienes, "vigencia": META, "cuota": c_, "ms": round((time.time()-t0)*1000)})
 
 @app.get("/api/ficha/cerca/{comuna}/{manzana}/{predio}")
-def cerca(comuna: int, manzana: int, predio: int, radio: int = Query(500, ge=100, le=1000), similar: int = 0, edificio: int = 0,
+def cerca(req: Request, comuna: int, manzana: int, predio: int, radio: int = Query(500, ge=100, le=1000), similar: int = 0, edificio: int = 0,
           desde: int = Query(2015, ge=1990), limite: int = Query(600, le=1000)):
     """edificio=1: solo las compraventas de las unidades del mismo edificio (mismo bien común dc_bc1), sin límite de radio."""
+    cuota(req, "cerca", args.cuota_cerca)
     p = q("select lat, lon, destino_desc, m2_const_na, m2_terreno, dc_bc1_manzana, dc_bc1_predio from predios where comuna=? and manzana=? and predio=?", (comuna, manzana, predio))
     if not p or not p[0]["lat"]: raise HTTPException(404, "rol sin coordenada")
     p = p[0]; lat, lon = p["lat"], p["lon"]
