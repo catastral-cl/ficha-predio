@@ -130,7 +130,7 @@ async function abrir(c, m, p, pushUrl){
     P.anio_const_min ? 'Año ' + P.anio_const_min + (P.anio_const_max && P.anio_const_max !== P.anio_const_min ? '–' + P.anio_const_max : '') : null,
     P.pisos_max ? P.pisos_max + ' pisos' : null, P.status === 'PRE_ROL_SII' ? 'Pre-rol SII' : null, P.roles_en_predio > 1 ? P.roles_en_predio + ' roles en el predio' : null].filter(Boolean);
   $('#chips').innerHTML = chips.map(x => `<span>${x}</span>`).join('');
-  $('#vig').textContent = (d.vigencia.leyenda_ficha || d.vigencia.vigencia_texto || '') + (d.cuota && d.cuota.dia - d.cuota.usadas <= 10 ? ` · te quedan ${d.cuota.dia - d.cuota.usadas} fichas gratuitas hoy` : '');
+  $('#vig').textContent = (d.vigencia.leyenda_ficha || d.vigencia.vigencia_texto || '') + (d.cuota && d.cuota.dia - d.cuota.usadas <= 5 ? ` · te quedan ${d.cuota.dia - d.cuota.usadas} fichas gratuitas hoy` : '');
   try { pintarMapa(P); } catch (e) { console.warn('mapa no disponible', e); $('#mapa').innerHTML = '<p class="vacio" style="padding:1rem">Mapa no disponible en este navegador.</p>'; }
   // contribuciones
   const anual = P.contrib_sem != null ? P.contrib_sem * 2 : null;
