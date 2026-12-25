@@ -35,7 +35,7 @@ no publica personas.
   siga gratis sin que un barrido masivo lo tumbe. Además, la API cuenta por IP y día: **100 fichas** (`rol`) y 300 consultas de ventas
   cercanas (`cerca`); al pasarse responde 429 con las vías para datos en volumen (licencia académica, comprar comuna/región/país, catastro
   básico gratuito del SII, plan de plataforma). Se ajusta con `--cuota` y `--cuota-cerca`; 0 las desactiva.
-- `web/index.html`: la página, estática, que consume la API (MapLibre con mapa base de OpenFreeMap).
+- `web/index.html` + `web/ficha.js`: la página, estática, que consume la API (MapLibre con mapa base de OpenFreeMap). MapLibre (`web/lib/`) y las tipografías (`/fonts/`, las sirve la portada) se sirven desde el mismo dominio: el visitante no toca CDN de terceros, salvo las teselas de OpenFreeMap.
 - `deploy.sh`: publica web y API; el servidor se pasa por `DEPLOY_HOST`, nunca va en el repositorio.
 
 ## Decisiones que conviene conocer

@@ -6,6 +6,7 @@ VPS="${DEPLOY_HOST:?define DEPLOY_HOST=usuario@servidor}"; DEST="${DEPLOY_DEST:-
 cd "$(dirname "$0")"
 if [ "${1:-}" != "--solo-api" ]; then
   rsync -a --chmod=Fu=rw,Fgo=r web/index.html "$VPS:$DEST/ficha.html"
+  rsync -a --chmod=Fu=rw,Fgo=r,Du=rwx,Dgo=rx web/ficha.js web/lib "$VPS:$DEST/"
   curl -s -o /dev/null -w "lab.catastral.cl/ficha -> %{http_code}\n" https://lab.catastral.cl/ficha
 fi
 if [ "${1:-}" != "--solo-web" ]; then
