@@ -27,6 +27,12 @@
   .buscar select,.buscar input,.buscar button{font:inherit;padding:.65rem .8rem;border:1px solid var(--border);border-radius:6px;background:#fff}
   .buscar button{background:var(--text);color:#fff;border-color:var(--text);cursor:pointer}
   .buscar .rol{grid-column:1/-1;font-size:.85rem;color:var(--t3)}
+  .combo{position:relative}.combo input{width:100%;box-sizing:border-box;padding-right:2rem}
+  .combo::after{content:"";position:absolute;right:.9rem;top:50%;width:.5rem;height:.5rem;border:solid var(--t3);border-width:0 1.5px 1.5px 0;transform:translateY(-70%) rotate(45deg);pointer-events:none}
+  #comuna_lista{display:none;position:absolute;top:100%;left:0;right:0;z-index:20;margin:.25rem 0 0;padding:.25rem 0;list-style:none;background:#fff;border:1px solid var(--border);border-radius:6px;box-shadow:0 10px 30px rgba(15,23,42,.12);max-height:280px;overflow:auto}
+  #comuna_lista li{padding:.45rem .8rem;cursor:pointer;display:flex;justify-content:space-between;gap:.75rem;font-size:.92rem}
+  #comuna_lista li.on,#comuna_lista li:hover{background:var(--bg)}#comuna_lista li small{color:var(--t3);white-space:nowrap}#comuna_lista li b{font-weight:600}
+  #comuna_lista li.vacio{color:var(--t3);cursor:default}
   .buscar .rol{display:flex;align-items:center;gap:.4rem;flex-wrap:wrap}.buscar .rol input{width:190px;padding:.45rem .6rem}.buscar .rol button{padding:.45rem .8rem;font-size:.85rem}
   #resultados{list-style:none;margin-top:.75rem;border:1px solid var(--border);border-radius:6px;max-height:70vh;overflow:auto;display:none}
   #resultados li{padding:.5rem .8rem;border-bottom:1px solid var(--border);cursor:pointer;display:flex;justify-content:space-between;gap:1rem;font-size:.92rem}
@@ -122,7 +128,7 @@
   ventas cercanas y la norma del plan regulador. Gratis, sin registro y sin personas: el predio es la unidad.</p>
 
   <form class="buscar" id="form">
-    <select id="comuna" required><option value="">Comuna…</option></select>
+    <div class="combo"><input id="comuna_txt" placeholder="Comuna" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="comuna_lista" required><input type="hidden" id="comuna"><ul id="comuna_lista" role="listbox"></ul></div>
     <input id="q" placeholder="Dirección (ej. Apoquindo 3001)" minlength="3" required>
     <button type="submit">Buscar</button>
     <div class="rol">o por rol: <input id="rolin" placeholder="manzana-predio, ej. 206-768"> <button type="button" id="irrol">Abrir</button></div>
@@ -230,11 +236,39 @@ const titulo = s => (s||'').toLowerCase().replace(/(^|\s)\S/g, t => t.toUpperCas
 const pct = (a,b) => (a && b) ? ((b/a-1)*100).toLocaleString('es-CL',{maximumFractionDigits:1,signDisplay:'always'}) + ' %' : '';
 let COMUNAS = [], ACTUAL = null, mapa = null;
 
+// Comuna: campo con autocompletado (tildes y mayúsculas indiferentes); #comuna (oculto) guarda el código SII
+const norm = s => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const cTxt = $('#comuna_txt'), cVal = $('#comuna'), cLista = $('#comuna_lista'); let cCand = [], cIdx = -1;
+function setComuna(c){ cVal.value = c ? c.comuna : ''; cTxt.value = c ? titulo(c.nombre) : ''; cTxt.dataset.ok = cTxt.value; }
+function candidatas(t){ const n = norm(t.trim()); if (!n) return COMUNAS;
+  const ini = COMUNAS.filter(c => norm(c.nombre).startsWith(n)), resto = COMUNAS.filter(c => !norm(c.nombre).startsWith(n) && (norm(c.nombre).includes(n) || norm(c.region).includes(n)));
+  return ini.concat(resto); }
+function pintarLista(){ const t = cTxt.value.trim(), n = norm(t); cCand = candidatas(t); cIdx = cCand.length ? 0 : -1;
+  cLista.innerHTML = cCand.length ? cCand.slice(0, 60).map((c, i) => { const nom = titulo(c.nombre), k = norm(nom).indexOf(n);
+      const html = n && k >= 0 ? nom.slice(0, k) + '<b>' + nom.slice(k, k + n.length) + '</b>' + nom.slice(k + n.length) : nom;
+      return `<li data-i="${i}" class="${i === cIdx ? 'on' : ''}" role="option"><span>${html}</span><small>${c.region || ''}</small></li>`; }).join('')
+    : '<li class="vacio">Sin comunas con ese nombre</li>';
+  cLista.style.display = 'block'; cTxt.setAttribute('aria-expanded', 'true'); }
+function cerrarLista(){ cLista.style.display = 'none'; cTxt.setAttribute('aria-expanded', 'false'); }
+function elegir(i){ if (i >= 0 && cCand[i]) setComuna(cCand[i]); cerrarLista(); }
+function resolverComuna(){ if (cVal.value && cTxt.value === cTxt.dataset.ok) return true;
+  const n = norm(cTxt.value.trim()); if (!n) { cVal.value = ''; return false; }
+  const exacta = COMUNAS.find(c => norm(c.nombre) === n), cand = candidatas(cTxt.value);
+  if (exacta || cand.length === 1) { setComuna(exacta || cand[0]); return true; } cVal.value = ''; return false; }
+cTxt.addEventListener('focus', () => { cTxt.select(); pintarLista(); });
+cTxt.addEventListener('input', () => { cVal.value = ''; pintarLista(); });
+cTxt.addEventListener('blur', () => { setTimeout(() => { cerrarLista(); resolverComuna(); }, 120); });
+cTxt.addEventListener('keydown', e => { const abierta = cLista.style.display === 'block';
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!abierta) return pintarLista(); if (!cCand.length) return;
+    cIdx = (cIdx + (e.key === 'ArrowDown' ? 1 : -1) + Math.min(cCand.length, 60)) % Math.min(cCand.length, 60);
+    cLista.querySelectorAll('li').forEach((li, i) => li.classList.toggle('on', i === cIdx)); const on = cLista.querySelector('li.on'); if (on) on.scrollIntoView({block: 'nearest'}); }
+  else if (e.key === 'Enter') { if (abierta && cCand.length) { e.preventDefault(); elegir(cIdx); $('#q').focus(); } else if (!resolverComuna()) e.preventDefault(); }
+  else if (e.key === 'Escape') cerrarLista(); });
+cLista.addEventListener('mousedown', e => { const li = e.target.closest('li[data-i]'); if (!li) return; e.preventDefault(); elegir(+li.dataset.i); $('#q').focus(); });
 fetch(API + '/comunas').then(r=>r.json()).then(cs => {
-  COMUNAS = cs; const sel = $('#comuna');
-  cs.forEach(c => { const o = document.createElement('option'); o.value = c.comuna; o.textContent = titulo(c.nombre); sel.appendChild(o); });
+  COMUNAS = cs;
   const u = new URLSearchParams(location.search);
-  if (u.get('c')) sel.value = u.get('c');
+  if (u.get('c')) setComuna(COMUNAS.find(c => String(c.comuna) === u.get('c')));
   if (u.get('c') && u.get('r')) { const [m,p] = u.get('r').split('-').map(Number); abrir(+u.get('c'), m, p, false); }
 });
 
@@ -242,7 +276,7 @@ const TIPOS = {comun:['Bienes comunes','Bienes comunes'], depto:['Departamentos'
                bodega:['Bodegas','Bodega'], estac:['Estacionamientos','Estac.'], sitio:['Sitios y lotes','Sitio'], otro:['Otros','Otro']};
 function resumenTipos(e){ return Object.entries(TIPOS).filter(([k]) => e.por_tipo[k]).map(([k,[n]]) => `${e.por_tipo[k]} ${k==='comun' ? 'bienes comunes' : n.toLowerCase()}`).join(' · '); }
 $('#form').addEventListener('submit', async e => {
-  e.preventDefault(); const c = $('#comuna').value, q = $('#q').value.trim(); if (!c) return error('Elige una comuna.');
+  e.preventDefault(); resolverComuna(); const c = $('#comuna').value, q = $('#q').value.trim(); if (!c) { cTxt.focus(); return error('Elige una comuna de la lista.'); }
   const ul = $('#resultados'); ul.innerHTML = '<li class="aviso">buscando…</li>'; ul.style.display = 'block'; error('');
   const r = await fetch(`${API}/buscar?comuna=${c}&q=${encodeURIComponent(q)}`); if (r.status === 429) { ul.style.display = 'none'; return limite(r); } const d = await r.json();
   if (!r.ok) return error(d.detail || 'error'); ul.innerHTML = '';
@@ -274,7 +308,7 @@ const tabsEl = document.querySelector('.tabs'); const setTabsH = () => document.
 setTabsH(); addEventListener('resize', setTabsH);
 const io = new IntersectionObserver(es => { es.forEach(en => { if (en.isIntersecting) tabsEl.querySelectorAll('a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + en.target.id)); }); }, {rootMargin: '-20% 0px -70% 0px'});
 document.querySelectorAll('#ficha section[id]').forEach(sx => io.observe(sx));
-$('#irrol').onclick = () => { const c = $('#comuna').value, v = $('#rolin').value.trim().match(/^(\d+)\s*[-\/. ]\s*(\d+)$/);
+$('#irrol').onclick = () => { resolverComuna(); const c = $('#comuna').value, v = $('#rolin').value.trim().match(/^(\d+)\s*[-\/. ]\s*(\d+)$/);
   if (!c || !v) return error('Elige la comuna y escribe el rol como manzana-predio.'); abrir(+c, +v[1], +v[2], true); };
 const LIMITE = 'Demasiadas consultas seguidas desde esta conexión. Espera unos segundos y vuelve a intentar.';
 function error(m){ const e = $('#error'); e.textContent = m; e.style.display = m ? 'block' : 'none'; }
