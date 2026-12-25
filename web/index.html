@@ -244,7 +244,7 @@ function resumenTipos(e){ return Object.entries(TIPOS).filter(([k]) => e.por_tip
 $('#form').addEventListener('submit', async e => {
   e.preventDefault(); const c = $('#comuna').value, q = $('#q').value.trim(); if (!c) return error('Elige una comuna.');
   const ul = $('#resultados'); ul.innerHTML = '<li class="aviso">buscando…</li>'; ul.style.display = 'block'; error('');
-  const r = await fetch(`${API}/buscar?comuna=${c}&q=${encodeURIComponent(q)}`); if (r.status === 429) { ul.style.display = 'none'; return error(LIMITE); } const d = await r.json();
+  const r = await fetch(`${API}/buscar?comuna=${c}&q=${encodeURIComponent(q)}`); if (r.status === 429) { ul.style.display = 'none'; return limite(r); } const d = await r.json();
   if (!r.ok) return error(d.detail || 'error'); ul.innerHTML = '';
   if (!d.n) return ul.innerHTML = '<li class="aviso">sin resultados en esta comuna; prueba con menos palabras</li>';
   const li = (cls, html, p) => { const el = document.createElement('li'); el.className = cls; el.innerHTML = html;
@@ -278,6 +278,10 @@ $('#irrol').onclick = () => { const c = $('#comuna').value, v = $('#rolin').valu
   if (!c || !v) return error('Elige la comuna y escribe el rol como manzana-predio.'); abrir(+c, +v[1], +v[2], true); };
 const LIMITE = 'Demasiadas consultas seguidas desde esta conexión. Espera unos segundos y vuelve a intentar.';
 function error(m){ const e = $('#error'); e.textContent = m; e.style.display = m ? 'block' : 'none'; }
+// 429: de nginx (ráfaga, sin JSON) o de la API (cuota del día, con mensaje y alternativas)
+async function limite(r){ const j = await r.json().catch(() => null); const d = j && j.detail;
+  if (!d || !d.mensaje) return error(LIMITE);
+  const e = $('#error'); e.innerHTML = `${d.mensaje}<ul style="margin:.5rem 0 0 1.1rem">${(d.alternativas || []).map(a => `<li><a href="${a.url}" target="_blank" rel="noopener">${a.texto}</a></li>`).join('')}</ul>`; e.style.display = 'block'; }
 let avisoT; function aviso(m){ const a = $('#aviso'); a.textContent = m; a.classList.add('ver'); clearTimeout(avisoT); avisoT = setTimeout(() => a.classList.remove('ver'), 2200); }
 let CERCA = null;
 $('#nueva').onclick = () => { $('#ficha').style.display = 'none'; ACTUAL = null; document.body.classList.remove('con-ficha'); $('#q').value = ''; history.pushState({}, '', location.pathname + ($('#comuna').value ? `?c=${$('#comuna').value}` : ''));
@@ -293,7 +297,7 @@ $('#json').onclick = () => { if (!ACTUAL) return; const P = ACTUAL.predio; const
 async function abrir(c, m, p, pushUrl){
   error(''); document.body.classList.add('ocupado'); $('#ficha').classList.add('cargando');
   const r = await fetch(`${API}/rol/${c}/${m}/${p}`).finally(() => { document.body.classList.remove('ocupado'); $('#ficha').classList.remove('cargando'); });
-  if (r.status === 429) return error(LIMITE);
+  if (r.status === 429) return limite(r);
   if (!r.ok) { const j = await r.json().catch(()=>({})); return error(j.detail || 'No se pudo abrir el rol.'); }
   const d = await r.json(); ACTUAL = d; const P = d.predio;
   if (pushUrl) history.pushState({}, '', `?c=${c}&r=${m}-${p}`);
@@ -309,7 +313,7 @@ async function abrir(c, m, p, pushUrl){
     P.anio_const_min ? 'Año ' + P.anio_const_min + (P.anio_const_max && P.anio_const_max !== P.anio_const_min ? '–' + P.anio_const_max : '') : null,
     P.pisos_max ? P.pisos_max + ' pisos' : null, P.status === 'PRE_ROL_SII' ? 'Pre-rol SII' : null, P.roles_en_predio > 1 ? P.roles_en_predio + ' roles en el predio' : null].filter(Boolean);
   $('#chips').innerHTML = chips.map(x => `<span>${x}</span>`).join('');
-  $('#vig').textContent = d.vigencia.leyenda_ficha || d.vigencia.vigencia_texto || '';
+  $('#vig').textContent = (d.vigencia.leyenda_ficha || d.vigencia.vigencia_texto || '') + (d.cuota && d.cuota.dia - d.cuota.usadas <= 10 ? ` · te quedan ${d.cuota.dia - d.cuota.usadas} fichas gratuitas hoy` : '');
   try { pintarMapa(P); } catch (e) { console.warn('mapa no disponible', e); $('#mapa').innerHTML = '<p class="vacio" style="padding:1rem">Mapa no disponible en este navegador.</p>'; }
   // contribuciones
   const anual = P.contrib_sem != null ? P.contrib_sem * 2 : null;
@@ -363,7 +367,9 @@ $('#ctrl_cerca').addEventListener('click', e => { const b = e.target.closest('bu
 async function cerca(){
   if (!ACTUAL) return; const P = ACTUAL.predio;
   const r = await fetch(`${API}/cerca/${P.comuna}/${P.manzana}/${P.predio}?radio=${radio}&similar=${similar?1:0}&edificio=${soloEdif?1:0}`);
-  if (!r.ok) { $('#lista_cerca').innerHTML = `<p class="vacio">${r.status === 429 ? LIMITE : 'Este rol no tiene coordenada; no se pueden buscar ventas cercanas.'}</p>`; $('#kpis_cerca').innerHTML=''; return; }
+  if (!r.ok) { $('#kpis_cerca').innerHTML = ''; if (r.status === 429) { const j = await r.json().catch(() => null); const d = j && j.detail;
+      $('#lista_cerca').innerHTML = `<p class="vacio">${d && d.mensaje ? d.mensaje + ' ' + d.alternativas.map(a => `<a href="${a.url}" target="_blank" rel="noopener">${a.texto}</a>`).join(' · ') : LIMITE}</p>`; return; }
+    $('#lista_cerca').innerHTML = '<p class="vacio">Este rol no tiene coordenada; no se pueden buscar ventas cercanas.</p>'; return; }
   const d = await r.json(); CERCA = {radio, similar, solo_edificio: soloEdif, ...d}; const solos = d.ventas.filter(v => !v.es_paquete_calc && v.uf_m2_const);
   const med = a => { if (!a.length) return null; const s = [...a].sort((x,y)=>x-y); return s[Math.floor(s.length/2)]; };
   $('#kpis_cerca').innerHTML = `<div class="kpi"><small>${soloEdif ? 'Operaciones en el edificio' : 'Operaciones a ' + radio + ' m'}</small><b>${d.n}${d.n >= 600 ? '+' : ''}</b><i>${soloEdif ? 'otras unidades, ' : ''}${similar ? 'mismo destino y superficie parecida' : 'todos los destinos'}</i></div>
