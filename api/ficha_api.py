@@ -7,7 +7,7 @@
   GET /api/ficha/cerca/{comuna}/{manzana}/{predio}?radio=500&similar=1&edificio=0   compraventas cercanas (100–1000 m); edificio=1 = solo el mismo edificio
   GET /api/ficha/salud
 """
-import argparse, datetime, json, math, re, threading, time, unicodedata, zoneinfo
+import argparse, datetime, ipaddress, json, math, re, threading, time, unicodedata, zoneinfo
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import Response
 import duckdb
@@ -47,6 +47,10 @@ def cuota(req: Request, clase: str, tope: int):
     """Cuenta una consulta de la IP y lanza 429 si pasó el tope del día. Devuelve (usadas, tope)."""
     if not tope: return None
     ip = (req.headers.get("x-real-ip") or (req.client.host if req.client else "?")).strip()
+    try:   # en IPv6 la cuota es por prefijo /64 (una conexión suele rotar direcciones dentro de su /64)
+        a = ipaddress.ip_address(ip)
+        if a.version == 6: ip = str(ipaddress.ip_network(f"{ip}/64", strict=False))
+    except ValueError: pass
     hoy = datetime.datetime.now(SANTIAGO).date().isoformat()
     with _cuota_lock:
         for k in [k for k in _cuotas if k[0] != hoy]: del _cuotas[k]
