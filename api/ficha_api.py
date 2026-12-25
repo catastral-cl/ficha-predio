@@ -139,7 +139,9 @@ BUSCA_COLS = "comuna, manzana, predio, rol, direccion, destino_desc, avaluo_tota
 def buscar(comuna: int, q_: str = Query(alias="q", min_length=3, max_length=80), limite: int = Query(1500, le=3000)):
     """Predios cuya dirección contiene todos los tokens. Si los resultados pertenecen a edificios (bien común dc_bc1), se devuelve
     el edificio COMPLETO (bienes comunes, deptos, oficinas, locales, bodegas y estacionamientos) aunque las otras unidades no cumplan la búsqueda."""
-    toks = [t for t in sin_tildes(q_).replace(",", " ").split() if t]
+    # comodines de ILIKE fuera (un «%» solo devolvía la comuna entera) y al menos un token con letra o número
+    toks = [t for t in (re.sub(r"[%_]", "", x) for x in sin_tildes(q_).replace(",", " ").split()) if t]
+    if not any(re.search(r"[A-Z0-9]", t) for t in toks): raise HTTPException(400, "escribe al menos una palabra o un número")
     if not toks: raise HTTPException(400, "consulta vacía")
     conds, params = [], [comuna]
     for t in toks:

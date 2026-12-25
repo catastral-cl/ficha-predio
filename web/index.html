@@ -8,8 +8,8 @@
 <meta name="description" content="Todo lo público de un rol del SII en una página: avalúo y contribuciones con su serie, construcciones, polígono, compraventas inscritas, ventas cercanas y norma del plan regulador. Gratis, sin registro y sin personas.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500&family=DM+Serif+Display&display=swap" rel="stylesheet">
-<link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
-<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" integrity="sha384-MinO0mNliZ3vwppuPOUnGa+iq619pfMhLVUXfC4LHwSCvF9H+6P/KO4Q7qBOYV5V" crossorigin="anonymous">
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" integrity="sha384-SYKAG6cglRMN0RVvhNeBY0r3FYKNOJtznwA0v7B5Vp9tr31xAHsZC0DqkQ/pZDmj" crossorigin="anonymous"></script>
 <style>
   :root{--bg:#fff;--alt:#f1f5f9;--text:#0f172a;--t2:#475569;--t3:#94a3b8;--border:#e2e8f0;--lima:#a3e635;--sans:'DM Sans',system-ui,sans-serif;--serif:'DM Serif Display',Georgia,serif}
   *{margin:0;padding:0;box-sizing:border-box}
@@ -227,6 +227,10 @@ const CALIDAD = {1:'Superior',2:'Media superior',3:'Media',4:'Media inferior',5:
 const DESTINO = {A:'Agrícola',B:'Agroindustrial',C:'Comercio',D:'Deporte y recreación',E:'Educación y cultura',F:'Forestal',G:'Hotel, motel',H:'Habitacional',I:'Industria',K:'Bien común',L:'Bodega y almacenaje',M:'Minería',O:'Oficina',P:'Administración pública',Q:'Culto',S:'Salud',T:'Transporte y telecomunicaciones',V:'Otros',W:'Sitio eriazo',Y:'Gallineros y otros',Z:'Estacionamiento'};
 const NORMA_NOMBRE = {coef_constructibilidad:'Coeficiente de constructibilidad',densidad_max_hab_ha:'Densidad máxima',sistemas_agrupamiento:'Sistema de agrupamiento',superficie_predial_minima_m2:'Superficie predial mínima',altura_maxima:'Altura máxima',coef_ocupacion_suelo:'Coeficiente de ocupación de suelo',antejardines:'Antejardín',distanciamientos:'Distanciamientos',adosamientos:'Adosamientos',cierros:'Cierros',rasantes:'Rasantes',estacionamientos:'Estacionamientos',frente_predial_minimo_m:'Frente predial mínimo'};
 const $ = s => document.querySelector(s);
+// Todo texto que llega de la API se escapa al entrar (direcciones del SII, nombres de zona y normas leídas de ordenanzas):
+// la página arma HTML con plantillas y así ningún dato puede inyectar etiquetas. Lo crudo se conserva solo para el JSON.
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sanea = o => typeof o === 'string' ? esc(o) : Array.isArray(o) ? o.map(sanea) : (o && typeof o === 'object') ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k, sanea(v)])) : o;
 const clp = n => n == null ? '—' : '$' + Math.round(n).toLocaleString('es-CL');
 const uf = n => n == null ? '—' : 'UF ' + Number(n).toLocaleString('es-CL',{maximumFractionDigits:0});
 const uf2 = n => n == null ? '—' : Number(n).toLocaleString('es-CL',{maximumFractionDigits:1}) + ' UF/m²';
@@ -266,7 +270,7 @@ cTxt.addEventListener('keydown', e => { const abierta = cLista.style.display ===
   else if (e.key === 'Escape') cerrarLista(); });
 cLista.addEventListener('mousedown', e => { const li = e.target.closest('li[data-i]'); if (!li) return; e.preventDefault(); elegir(+li.dataset.i); $('#q').focus(); });
 fetch(API + '/comunas').then(r=>r.json()).then(cs => {
-  COMUNAS = cs;
+  COMUNAS = sanea(cs);
   const u = new URLSearchParams(location.search);
   if (u.get('c')) setComuna(COMUNAS.find(c => String(c.comuna) === u.get('c')));
   if (u.get('c') && u.get('r')) { const [m,p] = u.get('r').split('-').map(Number); abrir(+u.get('c'), m, p, false); }
@@ -278,7 +282,7 @@ function resumenTipos(e){ return Object.entries(TIPOS).filter(([k]) => e.por_tip
 $('#form').addEventListener('submit', async e => {
   e.preventDefault(); resolverComuna(); const c = $('#comuna').value, q = $('#q').value.trim(); if (!c) { cTxt.focus(); return error('Elige una comuna de la lista.'); }
   const ul = $('#resultados'); ul.innerHTML = '<li class="aviso">buscando…</li>'; ul.style.display = 'block'; error('');
-  const r = await fetch(`${API}/buscar?comuna=${c}&q=${encodeURIComponent(q)}`); if (r.status === 429) { ul.style.display = 'none'; return limite(r); } const d = await r.json();
+  const r = await fetch(`${API}/buscar?comuna=${c}&q=${encodeURIComponent(q)}`); if (r.status === 429) { ul.style.display = 'none'; return limite(r); } const d = sanea(await r.json());
   if (!r.ok) return error(d.detail || 'error'); ul.innerHTML = '';
   if (!d.n) return ul.innerHTML = '<li class="aviso">sin resultados en esta comuna; prueba con menos palabras</li>';
   const li = (cls, html, p) => { const el = document.createElement('li'); el.className = cls; el.innerHTML = html;
@@ -313,7 +317,7 @@ $('#irrol').onclick = () => { resolverComuna(); const c = $('#comuna').value, v 
 const LIMITE = 'Demasiadas consultas seguidas desde esta conexión. Espera unos segundos y vuelve a intentar.';
 function error(m){ const e = $('#error'); e.textContent = m; e.style.display = m ? 'block' : 'none'; }
 // 429: de nginx (ráfaga, sin JSON) o de la API (cuota del día, con mensaje y alternativas)
-async function limite(r){ const j = await r.json().catch(() => null); const d = j && j.detail;
+async function limite(r){ const j = sanea(await r.json().catch(() => null)); const d = j && j.detail;
   if (!d || !d.mensaje) return error(LIMITE);
   const e = $('#error'); e.innerHTML = `${d.mensaje}<ul style="margin:.5rem 0 0 1.1rem">${(d.alternativas || []).map(a => `<li><a href="${a.url}" target="_blank" rel="noopener">${a.texto}</a></li>`).join('')}</ul>`; e.style.display = 'block'; }
 let avisoT; function aviso(m){ const a = $('#aviso'); a.textContent = m; a.classList.add('ver'); clearTimeout(avisoT); avisoT = setTimeout(() => a.classList.remove('ver'), 2200); }
@@ -333,7 +337,7 @@ async function abrir(c, m, p, pushUrl){
   const r = await fetch(`${API}/rol/${c}/${m}/${p}`).finally(() => { document.body.classList.remove('ocupado'); $('#ficha').classList.remove('cargando'); });
   if (r.status === 429) return limite(r);
   if (!r.ok) { const j = await r.json().catch(()=>({})); return error(j.detail || 'No se pudo abrir el rol.'); }
-  const d = await r.json(); ACTUAL = d; const P = d.predio;
+  const crudo = await r.json(); ACTUAL = crudo; const d = sanea(crudo); const P = d.predio;
   if (pushUrl) history.pushState({}, '', `?c=${c}&r=${m}-${p}`);
   $('#ficha').style.display = 'block'; document.body.classList.add('con-ficha');
   // «solo este edificio» solo tiene sentido si el rol es una unidad de un edificio (o su bien común)
@@ -401,10 +405,10 @@ $('#ctrl_cerca').addEventListener('click', e => { const b = e.target.closest('bu
 async function cerca(){
   if (!ACTUAL) return; const P = ACTUAL.predio;
   const r = await fetch(`${API}/cerca/${P.comuna}/${P.manzana}/${P.predio}?radio=${radio}&similar=${similar?1:0}&edificio=${soloEdif?1:0}`);
-  if (!r.ok) { $('#kpis_cerca').innerHTML = ''; if (r.status === 429) { const j = await r.json().catch(() => null); const d = j && j.detail;
+  if (!r.ok) { $('#kpis_cerca').innerHTML = ''; if (r.status === 429) { const j = sanea(await r.json().catch(() => null)); const d = j && j.detail;
       $('#lista_cerca').innerHTML = `<p class="vacio">${d && d.mensaje ? d.mensaje + ' ' + d.alternativas.map(a => `<a href="${a.url}" target="_blank" rel="noopener">${a.texto}</a>`).join(' · ') : LIMITE}</p>`; return; }
     $('#lista_cerca').innerHTML = '<p class="vacio">Este rol no tiene coordenada; no se pueden buscar ventas cercanas.</p>'; return; }
-  const d = await r.json(); CERCA = {radio, similar, solo_edificio: soloEdif, ...d}; const solos = d.ventas.filter(v => !v.es_paquete_calc && v.uf_m2_const);
+  const crudo = await r.json(); CERCA = {radio, similar, solo_edificio: soloEdif, ...crudo}; const d = sanea(crudo); const solos = d.ventas.filter(v => !v.es_paquete_calc && v.uf_m2_const);
   const med = a => { if (!a.length) return null; const s = [...a].sort((x,y)=>x-y); return s[Math.floor(s.length/2)]; };
   $('#kpis_cerca').innerHTML = `<div class="kpi"><small>${soloEdif ? 'Operaciones en el edificio' : 'Operaciones a ' + radio + ' m'}</small><b>${d.n}${d.n >= 600 ? '+' : ''}</b><i>${soloEdif ? 'otras unidades, ' : ''}${similar ? 'mismo destino y superficie parecida' : 'todos los destinos'}</i></div>
     <div class="kpi"><small>Mediana UF/m² construido</small><b>${solos.length ? uf2(med(solos.map(v=>v.uf_m2_const))).replace(' UF/m²','') : '—'}</b><i>${solos.length} ventas de un rol solo</i></div>
