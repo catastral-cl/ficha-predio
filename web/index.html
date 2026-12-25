@@ -244,7 +244,7 @@ function candidatas(t){ const n = norm(t.trim()); if (!n) return COMUNAS;
   const ini = COMUNAS.filter(c => norm(c.nombre).startsWith(n)), resto = COMUNAS.filter(c => !norm(c.nombre).startsWith(n) && (norm(c.nombre).includes(n) || norm(c.region).includes(n)));
   return ini.concat(resto); }
 function pintarLista(){ const t = cTxt.value.trim(), n = norm(t); cCand = candidatas(t); cIdx = cCand.length ? 0 : -1;
-  cLista.innerHTML = cCand.length ? cCand.slice(0, 60).map((c, i) => { const nom = titulo(c.nombre), k = norm(nom).indexOf(n);
+  const tope = n ? 60 : cCand.length; cLista.innerHTML = cCand.length ? cCand.slice(0, tope).map((c, i) => { const nom = titulo(c.nombre), k = norm(nom).indexOf(n);
       const html = n && k >= 0 ? nom.slice(0, k) + '<b>' + nom.slice(k, k + n.length) + '</b>' + nom.slice(k + n.length) : nom;
       return `<li data-i="${i}" class="${i === cIdx ? 'on' : ''}" role="option"><span>${html}</span><small>${c.region || ''}</small></li>`; }).join('')
     : '<li class="vacio">Sin comunas con ese nombre</li>';
@@ -260,7 +260,7 @@ cTxt.addEventListener('input', () => { cVal.value = ''; pintarLista(); });
 cTxt.addEventListener('blur', () => { setTimeout(() => { cerrarLista(); resolverComuna(); }, 120); });
 cTxt.addEventListener('keydown', e => { const abierta = cLista.style.display === 'block';
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!abierta) return pintarLista(); if (!cCand.length) return;
-    cIdx = (cIdx + (e.key === 'ArrowDown' ? 1 : -1) + Math.min(cCand.length, 60)) % Math.min(cCand.length, 60);
+    const nLi = cLista.querySelectorAll('li[data-i]').length; cIdx = (cIdx + (e.key === 'ArrowDown' ? 1 : -1) + nLi) % nLi;
     cLista.querySelectorAll('li').forEach((li, i) => li.classList.toggle('on', i === cIdx)); const on = cLista.querySelector('li.on'); if (on) on.scrollIntoView({block: 'nearest'}); }
   else if (e.key === 'Enter') { if (abierta && cCand.length) { e.preventDefault(); elegir(cIdx); $('#q').focus(); } else if (!resolverComuna()) e.preventDefault(); }
   else if (e.key === 'Escape') cerrarLista(); });
