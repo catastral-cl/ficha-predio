@@ -125,7 +125,7 @@ async function abrir(c, m, p, pushUrl){
   $('#dir').textContent = titulo(P.direccion || 'Sin dirección en el SII');
   document.title = `${titulo(P.direccion || 'Rol ' + m + '-' + p)} · ${titulo(P.nombre_comuna)} · ficha catastral.cl`;
   $('#com').textContent = titulo(P.nombre_comuna) + (P.region ? ' · ' + P.region : '');
-  $('#rol').textContent = `${m}-${p}`;
+  $('#rol').textContent = `${m}-${p}`; $('#ir_tasacion').href = `/tasacion?c=${c}&r=${m}-${p}`;
   const chips = [titulo(P.destino_desc), P.m2_const_na ? m2(P.m2_const_na) + ' construidos' : null, P.m2_terreno ? m2(P.m2_terreno) + ' de terreno' : null,
     P.anio_const_min ? 'Año ' + P.anio_const_min + (P.anio_const_max && P.anio_const_max !== P.anio_const_min ? '–' + P.anio_const_max : '') : null,
     P.pisos_max ? P.pisos_max + ' pisos' : null, P.status === 'PRE_ROL_SII' ? 'Pre-rol SII' : null, P.roles_en_predio > 1 ? P.roles_en_predio + ' roles en el predio' : null].filter(Boolean);
