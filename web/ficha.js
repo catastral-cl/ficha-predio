@@ -117,7 +117,8 @@ async function abrir(c, m, p, pushUrl){
   error(''); document.body.classList.add('ocupado'); $('#ficha').classList.add('cargando');
   const r = await fetch(`${API}/rol/${c}/${m}/${p}`).finally(() => { document.body.classList.remove('ocupado'); $('#ficha').classList.remove('cargando'); });
   if (r.status === 429) return limite(r);
-  if (!r.ok) { const j = await r.json().catch(()=>({})); return error(j.detail || 'No se pudo abrir el rol.'); }
+  if (r.status === 404) { const cn = (COMUNAS.find(x => String(x.comuna) === String(c)) || {}).nombre; return error(`No encontramos el rol ${m}-${p}${cn ? ' en ' + titulo(cn) : ''} en el catastro 2026S2. Revisa la manzana y el predio (los ceros a la izquierda no importan), o busca por dirección.`); }
+  if (!r.ok) { const j = await r.json().catch(()=>({})); return error(j.detail || 'No se pudo abrir el rol. Inténtalo de nuevo en unos segundos.'); }
   const crudo = await r.json(); ACTUAL = crudo; const d = sanea(crudo); const P = d.predio;
   if (pushUrl) history.pushState({}, '', `?c=${c}&r=${m}-${p}`);
   $('#ficha').style.display = 'block'; document.body.classList.add('con-ficha');
