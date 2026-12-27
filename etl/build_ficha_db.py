@@ -3,6 +3,7 @@
 
 Corre en el servidor de datos (solo lectura sobre las fuentes) y produce un archivo autocontenido:
   predios     ficha SII 2026S2 de cada rol (10,1 M) con su polígono (WKB) y punto
+              (m2_const_na = superficie construida vigente 2026S2, no la heredada)
   serie       avalúo y contribución por semestre, 2018S1 → 2026S2, por rol
   lineas      líneas de construcción del semestre vigente
   escrituras  compraventas F.2890 con el punto del predio (para "ventas cerca")
@@ -46,7 +47,10 @@ select comuna, manzana, predio, rol, nombre_comuna, region,
        destino_desc, dc_cod_destino as cod_destino, dc_cod_ubicacion as cod_ubicacion,
        status, existe_predio,
        avaluo_total, avaluo_afecto, avaluo_exento, contrib_sem, contrib_ag,
-       m2_terreno, has_suelo, m2_const_na, m2_const_ag, total_lineas, lineas_unicas,
+       m2_terreno, has_suelo,
+       -- superficie y número de líneas VIGENTES (2026S2, las mismas de la tabla `lineas`): las columnas heredadas
+       -- m2_const_na/total_lineas mezclan períodos y en ~490 mil roles duplican la superficie (27-12-2026)
+       sup_construida_total as m2_const_na, m2_const_ag, n_lineas_construccion as total_lineas,
        anio_const_min, anio_const_max, mat_na, cal_na, mat_ag, cal_ag, dest_linea_na, dest_linea_ag,
        pisos_max, serie, ah,
        dc_bc1_comuna, dc_bc1_manzana, dc_bc1_predio, dc_bc2_comuna, dc_bc2_manzana, dc_bc2_predio,

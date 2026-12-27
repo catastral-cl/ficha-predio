@@ -29,6 +29,8 @@ no publica personas.
 - `etl/build_ficha_db.py`: arma `ficha.duckdb` (≈15 GB) desde las bases de catastral.cl: catastro 2026S2 con polígonos (10,1 M roles),
   serie 2018S1→2026S2 (155 M filas), líneas de construcción (12,6 M), formularios 2890 (3,1 M, corte marzo 2026), zonas y normas de los
   planes reguladores. Corre en el servidor de datos; los datos masivos no van al repositorio.
+  La superficie construida y el número de líneas de cada rol son los **vigentes del semestre** (los mismos de la tabla de
+  líneas), no los heredados de capturas anteriores, que en unos 490 mil roles duplicaban la superficie y hundían el UF/m² (corregido el 27-12-2026).
 - `api/ficha_api.py`: servicio FastAPI + DuckDB (solo lectura) que responde en `/api/ficha/…`: `comunas`, `buscar`, `rol`, `cerca`. `buscar` devuelve, cuando la dirección cae en un edificio (bien común `dc_bc1`), el edificio completo: bienes comunes, departamentos y oficinas por piso, locales, bodegas y estacionamientos.
   Una ficha completa responde en ~75 ms.
   La API es pública pero con un límite por IP en nginx (90 peticiones por minuto con ráfaga de 30; excedido responde 429), para que el servicio
