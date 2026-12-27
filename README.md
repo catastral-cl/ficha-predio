@@ -44,7 +44,8 @@ no publica personas.
 
 - **Conjuntos de roles.** Cuando varios roles se venden juntos el mismo día por el mismo monto (departamento + estacionamiento + bodega,
   o un paquete de una inmobiliaria), el F.2890 repite el monto en cada rol. La ficha lo marca y en «ventas cerca» muestra el conjunto una sola
-  vez; las medianas usan solo ventas de un rol solo. Montos bajo 5 UF se tratan como no informados.
+  vez y al final de la lista (primero las ventas de un rol solo); las medianas usan solo ventas de un rol solo. Montos bajo 5 UF se tratan como no informados.
+- **URL.** `/ficha?c=<comuna>&r=<manzana>-<predio>` abre un rol; `?c=<comuna>&q=<texto>` ejecuta una búsqueda (así llega el buscador de la portada del Lab). Desde la ficha se pasa a la tasación abierta del mismo rol y viceversa.
 - **Norma.** La zona sale de un punto en polígono sobre las capas IPT; los parámetros, de la lectura automática de las ordenanzas
   (se cruzan por el código de zona completo y por sus partes uso/edificación). Cuando no hay cruce se muestran igual los usos permitidos y prohibidos.
 - **Contribución anual** = 2 × la contribución semestral que informa el SII; si el rol está exento es cero aunque tenga avalúo.
