@@ -21,6 +21,7 @@
   h2{font-family:var(--serif);font-weight:400;font-size:1.5rem;line-height:1.2;margin-bottom:.35rem}
   .lead{color:var(--t2);margin-top:.5rem;max-width:60ch}
   body.con-ficha h1{font-size:1.35rem}body.con-ficha .lead{display:none}
+  .ejemplo a{color:var(--t2)}body.con-ficha .ejemplo{display:none}
   /* búsqueda */
   .buscar{margin-top:1.5rem;display:grid;grid-template-columns:220px 1fr auto;gap:.5rem}
   .buscar select,.buscar input,.buscar button{font:inherit;padding:.65rem .8rem;border:1px solid var(--border);border-radius:6px;background:#fff}
@@ -132,6 +133,7 @@
     <input id="q" placeholder="Dirección (ej. Apoquindo 3001)" minlength="3" required>
     <button type="submit">Buscar</button>
     <div class="rol">o por rol: <input id="rolin" placeholder="manzana-predio, ej. 206-768"> <button type="button" id="irrol">Abrir</button></div>
+    <div class="rol ejemplo">Prueba con <a href="#" data-c="15108" data-q="Apoquindo 3001">Apoquindo 3001, Las Condes</a> o abre el rol <a href="?c=15105&r=552-58">552-58 de Ñuñoa</a>.</div>
   </form>
   <ul id="resultados"></ul>
   <div id="error"></div>
@@ -188,7 +190,7 @@
     <section id="cerca">
       <h2>¿A qué precio se vendió cerca?</h2>
       <p class="nota">Compraventas inscritas alrededor de este predio desde 2015. Con «similar» se filtra por el mismo destino y una superficie construida parecida (±30 %); con «solo este edificio», por las otras unidades del mismo edificio.
-      Un conjunto de roles vendidos juntos aparece una sola vez con el monto del conjunto; las medianas usan solo ventas de un rol solo.
+      Un conjunto de roles vendidos juntos aparece una sola vez con el monto del conjunto, al final de la lista; las medianas usan solo ventas de un rol solo.
       Esta lista es el registro bruto. Para comparables depurados y llevados a hoy, con su error medido, <a id="ir_tasacion" href="/tasacion" target="_blank" rel="noopener">ver la tasación abierta →</a>.</p>
       <div class="ctrl" id="ctrl_cerca" title="Cada cambio de radio o filtro es una consulta: hasta 60 por día y conexión">
         <span>Radio</span>
@@ -223,6 +225,6 @@
   </footer>
 </div>
 
-<script src="/ficha.js?v=20261227d"></script>
+<script src="/ficha.js?v=20261227e"></script>
 </body>
 </html>

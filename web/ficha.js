@@ -103,6 +103,7 @@ async function limite(r){ const j = sanea(await r.json().catch(() => null)); con
   const e = $('#error'); e.innerHTML = `${d.mensaje}<ul style="margin:.5rem 0 0 1.1rem">${(d.alternativas || []).map(a => `<li><a href="${a.url}" target="_blank" rel="noopener">${a.texto}</a></li>`).join('')}</ul>`; e.style.display = 'block'; }
 let avisoT; function aviso(m){ const a = $('#aviso'); a.textContent = m; a.classList.add('ver'); clearTimeout(avisoT); avisoT = setTimeout(() => a.classList.remove('ver'), 2200); }
 let CERCA = null;
+document.querySelectorAll('.ejemplo a[data-q]').forEach(a => a.onclick = e => { e.preventDefault(); setComuna(COMUNAS.find(c => String(c.comuna) === a.dataset.c)); $('#q').value = a.dataset.q; $('#form').requestSubmit(); });
 $('#nueva').onclick = () => { $('#ficha').style.display = 'none'; ACTUAL = null; document.body.classList.remove('con-ficha'); $('#q').value = ''; history.pushState({}, '', location.pathname + ($('#comuna').value ? `?c=${$('#comuna').value}` : ''));
   document.title = 'Ficha de un predio · Espacio abierto · catastral.cl'; window.scrollTo({top: 0, behavior: 'smooth'}); $('#q').focus(); };
 $('#compartir').onclick = async () => { const url = location.href, P = ACTUAL && ACTUAL.predio; const titulo_ = P ? `${titulo(P.direccion || '')} · rol ${P.manzana}-${P.predio} · ${titulo(P.nombre_comuna)}` : document.title;
@@ -197,7 +198,8 @@ async function cerca(){
     <div class="kpi"><small>Mediana UF/m² construido</small><b>${solos.length ? uf2(med(solos.map(v=>v.uf_m2_const))).replace(' UF/m²','') : '—'}</b><i>${solos.length} ventas de un rol solo</i></div>
     <div class="kpi"><small>Mediana del monto</small><b>${solos.length ? uf(med(solos.map(v=>v.monto_uf_norm))) : '—'}</b><i>sin conjuntos de roles</i></div>`;
   const cols = ['Fecha','Dirección','Destino','Const.','Año','Monto','UF/m²'].concat(soloEdif ? [] : ['Dist.']);
-  $('#lista_cerca').innerHTML = d.n ? tabla(cols, d.ventas.slice(0,150).map(v => [fecha(v.fecha),
+  const ordenadas = [...d.ventas].sort((a, b) => (a.es_paquete_calc ? 1 : 0) - (b.es_paquete_calc ? 1 : 0));
+  $('#lista_cerca').innerHTML = d.n ? tabla(cols, ordenadas.slice(0,150).map(v => [fecha(v.fecha),
       `<a href="?c=${P.comuna}&r=${v.manzana}-${v.predio}" data-abrir="${P.comuna},${v.manzana},${v.predio}" style="text-decoration:none">${titulo(v.direccion||'—')}</a>`,
       titulo(v.destino_desc), m2(v.m2_const_na), v.anio_const_min || '—', uf(v.monto_uf_norm),
       v.es_paquete_calc ? `<span class="tag" title="monto del conjunto de ${v.n_roles_mismo_monto} roles vendidos juntos; ${v.roles_en_radio} de ellos en este radio">conjunto de ${v.n_roles_mismo_monto} roles</span>` : uf2(v.uf_m2_const).replace(' UF/m²','')].concat(soloEdif ? [] : [v.dist_m < 1 ? '<span class="tag ok">este edificio</span>' : Math.round(v.dist_m) + ' m'])), [3,5,6,7]) + (d.n > 150 ? `<p class="nota" style="margin-top:.5rem">Se muestran las 150 más recientes de ${d.n}.</p>` : '')
