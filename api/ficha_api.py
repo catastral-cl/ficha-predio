@@ -27,6 +27,7 @@ if args.extensiones: con.execute(f"set extension_directory='{args.extensiones}'"
 con.execute("install spatial; load spatial")
 lock = threading.Lock()
 META = dict(zip([c[0] for c in con.execute("select * from metadata").description], con.execute("select * from metadata").fetchone()))
+META["escrituras_hasta"] = str(con.execute("select max(fecha) from escrituras where fecha <= current_date").fetchone()[0])  # corte del F.2890 cargado (el ZIP trae alguna fecha futura)
 COMUNAS = con.execute("select comuna, any_value(nombre_comuna) nombre, any_value(region) region, count(*) n from predios where nombre_comuna is not null group by 1 order by 2").fetchall()
 COMUNAS = [dict(comuna=c, nombre=n, region=r, n=k) for c, n, r, k in COMUNAS]
 
@@ -94,7 +95,7 @@ PRED_COLS = """comuna, manzana, predio, rol, nombre_comuna, region, direccion, d
 
 @app.get("/api/ficha/salud")
 def salud():
-    return J({"ok": True, "semestre": META.get("semestre"), "comunas": len(COMUNAS)}, 0)
+    return J({"ok": True, "semestre": META.get("semestre"), "escrituras_hasta": META.get("escrituras_hasta"), "comunas": len(COMUNAS)}, 0)
 
 @app.get("/api/ficha/comunas")
 def comunas():

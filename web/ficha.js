@@ -15,6 +15,8 @@ const uf = n => n == null ? '—' : 'UF ' + Number(n).toLocaleString('es-CL',{ma
 const uf2 = n => n == null ? '—' : Number(n).toLocaleString('es-CL',{maximumFractionDigits:1}) + ' UF/m²';
 const m2 = n => n == null ? '—' : Number(n).toLocaleString('es-CL',{maximumFractionDigits:0}) + ' m²';
 const fecha = s => s ? s.split('-').reverse().join('-') : '—';
+const MESES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+const mesAnio = s => s && s.length >= 7 ? `${MESES[+s.slice(5, 7) - 1]} de ${s.slice(0, 4)}` : 'la fecha de corte';
 const titulo = s => (s||'').toLowerCase().replace(/(^|\s)\S/g, t => t.toUpperCase());
 const pct = (a,b) => (a && b) ? ((b/a-1)*100).toLocaleString('es-CL',{maximumFractionDigits:1,signDisplay:'always'}) + ' %' : '';
 let COMUNAS = [], ACTUAL = null, mapa = null;
@@ -125,7 +127,8 @@ async function abrir(c, m, p, pushUrl){
   $('#dir').textContent = titulo(P.direccion || 'Sin dirección en el SII');
   document.title = `${titulo(P.direccion || 'Rol ' + m + '-' + p)} · ${titulo(P.nombre_comuna)} · ficha catastral.cl`;
   $('#com').textContent = titulo(P.nombre_comuna) + (P.region ? ' · ' + P.region : '');
-  $('#rol').textContent = `${m}-${p}`; $('#ir_tasacion').href = `/tasacion?c=${c}&r=${m}-${p}`;
+  $('#rol').textContent = `${m}-${p}`; $('#ir_tasacion').href = `/tasacion?c=${c}&r=${m}-${p}`; $('#tasar').href = `/tasacion?c=${c}&r=${m}-${p}`;
+  $('#tasar').style.display = (P.destino_desc || '').toUpperCase().startsWith('HABITACIONAL') ? '' : 'none';
   const chips = [titulo(P.destino_desc), P.m2_const_na ? m2(P.m2_const_na) + ' construidos' : null, P.m2_terreno ? m2(P.m2_terreno) + ' de terreno' : null,
     P.anio_const_min ? 'Año ' + P.anio_const_min + (P.anio_const_max && P.anio_const_max !== P.anio_const_min ? '–' + P.anio_const_max : '') : null,
     P.pisos_max ? P.pisos_max + ' pisos' : null, P.status === 'PRE_ROL_SII' ? 'Pre-rol SII' : null, P.roles_en_predio > 1 ? P.roles_en_predio + ' roles en el predio' : null].filter(Boolean);
@@ -151,7 +154,7 @@ async function abrir(c, m, p, pushUrl){
   $('#compraventas').innerHTML = V.length ? `<p class="nota">Este rol tiene <b>${V.length}</b> compraventa${V.length>1?'s':''} inscrita${V.length>1?'s':''} en nuestra base.</p>` +
     tabla(['Fecha','Monto','UF/m² construido','Detalle'], V.map(v => [fecha(v.fecha), uf(v.monto_uf_norm) + (v.uf_imputada ? ' <span class="tag">UF imputada</span>' : ''), v.es_paquete_calc ? '—' : uf2(v.uf_m2_const),
       v.es_paquete_calc ? `<span class="tag">conjunto de ${v.n_roles_mismo_monto} roles</span>` : '<span class="tag ok">rol solo</span>']), [1,2])
-    : '<p class="vacio">Sin compraventas inscritas para este rol en nuestra base (formularios 2890 hasta marzo de 2026).</p>';
+    : `<p class="vacio">Sin compraventas inscritas para este rol en nuestra base (formularios 2890 hasta ${mesAnio(d.vigencia && d.vigencia.escrituras_hasta)}).</p>`;
   // relacionados
   const R = d.relacionados; $('#relacionados').style.display = R.length ? 'block' : 'none';
   $('#rel').innerHTML = R.map(x => `<span class="tag" style="margin-right:.4rem"><a href="?c=${x.comuna}&r=${x.manzana}-${x.predio}" data-abrir="${x.comuna},${x.manzana},${x.predio}">${x.rol}</a> · ${x.tipo === 'padre' ? 'rol matriz' : 'bien común'}</span>`).join('');

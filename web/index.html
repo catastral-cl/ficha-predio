@@ -93,6 +93,7 @@
   .acciones div{display:flex;flex-wrap:wrap;gap:.5rem}
   .acciones button{font:inherit;font-size:.85rem;padding:.45rem .9rem;border:1px solid var(--border);border-radius:999px;background:#fff;cursor:pointer;display:inline-flex;align-items:center;gap:.4rem}
   .acciones button:hover{border-color:var(--text)}.acciones button.pri{background:var(--text);color:#fff;border-color:var(--text)}
+  .acciones a.tasar{font-size:.85rem;padding:.45rem .9rem;border:1px solid var(--lima);border-radius:999px;background:var(--lima);color:var(--text);text-decoration:none;display:inline-flex;align-items:center;gap:.4rem;font-weight:500}.acciones a.tasar:hover{filter:brightness(.95)}
   .acciones svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
   #aviso{position:fixed;left:50%;bottom:1.5rem;transform:translateX(-50%) translateY(20px);background:var(--text);color:#fff;padding:.6rem 1rem;border-radius:999px;font-size:.85rem;opacity:0;transition:all .2s;pointer-events:none;z-index:9}
   #aviso.ver{opacity:1;transform:translateX(-50%)}
@@ -139,6 +140,7 @@
     <div class="acciones">
       <div><button id="nueva" type="button"><svg viewBox="0 0 24 24"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>Nueva búsqueda</button></div>
       <div>
+        <a id="tasar" class="tasar" href="/tasacion" title="Tasación abierta: fórmula publicada y error medido, con los comparables de este predio"><svg viewBox="0 0 24 24"><path d="M12 2v20M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>¿Cuánto vale? Tasación →</a>
         <button id="compartir" type="button" class="pri"><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>Compartir</button>
         <button id="pdf" type="button"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>Descargar PDF</button>
         <button id="json" type="button"><svg viewBox="0 0 24 24"><path d="M16 18l6-6-6-6M8 6l-6 6 6 6"/></svg>Datos JSON</button>
@@ -221,6 +223,6 @@
   </footer>
 </div>
 
-<script src="/ficha.js?v=20261227b"></script>
+<script src="/ficha.js?v=20261227c"></script>
 </body>
 </html>
