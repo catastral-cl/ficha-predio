@@ -55,6 +55,7 @@ fetch(API + '/comunas').then(r=>r.json()).then(cs => {
   const u = new URLSearchParams(location.search);
   if (u.get('c')) setComuna(COMUNAS.find(c => String(c.comuna) === u.get('c')));
   if (u.get('c') && u.get('r')) { const [m,p] = u.get('r').split('-').map(Number); abrir(+u.get('c'), m, p, false); }
+  else if (u.get('c') && u.get('q')) { $('#q').value = u.get('q'); history.replaceState({}, '', `?c=${u.get('c')}`); $('#form').requestSubmit(); }  // búsqueda que llega desde la portada
 });
 
 const TIPOS = {comun:['Bienes comunes','Bienes comunes'], depto:['Departamentos','Depto.'], oficina:['Oficinas','Of.'], local:['Locales','Local'], casa:['Casas','Casa'],
