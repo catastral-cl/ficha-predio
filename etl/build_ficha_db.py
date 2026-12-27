@@ -11,13 +11,13 @@ Corre en el servidor de datos (solo lectura sobre las fuentes) y produce un arch
   normas      parámetros por (comuna, zona)
   metadata    vigencia del catastro
 
-Uso: python3 build_ficha_db.py --datos $DATOS_DIR --salida ficha.duckdb
+Uso: python3 build_ficha_db.py --datos <carpeta de bases> --salida ficha.duckdb   (o DATOS_DIR en el entorno)
 """
 import argparse, os, sys, time
 import duckdb
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--datos", default="$DATOS_DIR")
+ap.add_argument("--datos", default=os.environ.get("DATOS_DIR", "data"))
 ap.add_argument("--salida", required=True)
 ap.add_argument("--memoria", default="10GB")
 ap.add_argument("--hilos", type=int, default=4)
