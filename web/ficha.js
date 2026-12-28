@@ -107,11 +107,11 @@ let CERCA = null;
 document.querySelectorAll('.ejemplo a[data-q]').forEach(a => a.onclick = e => { e.preventDefault(); setComuna(COMUNAS.find(c => String(c.comuna) === a.dataset.c)); $('#q').value = a.dataset.q; $('#form').requestSubmit(); });
 $('#nueva').onclick = () => { $('#ficha').style.display = 'none'; ACTUAL = null; document.body.classList.remove('con-ficha'); $('#q').value = ''; history.pushState({}, '', location.pathname + ($('#comuna').value ? `?c=${$('#comuna').value}` : ''));
   document.title = 'Ficha de un predio · Espacio abierto · catastral.cl'; window.scrollTo({top: 0, behavior: 'smooth'}); $('#q').focus(); };
-$('#compartir').onclick = async () => { const url = location.href, P = ACTUAL && ACTUAL.predio; const titulo_ = P ? `${titulo(P.direccion || '')} · rol ${P.manzana}-${P.predio} · ${titulo(P.nombre_comuna)}` : document.title;
+$('#compartir').onclick = async () => { if (window.medir) medir('ficha_compartir'); const url = location.href, P = ACTUAL && ACTUAL.predio; const titulo_ = P ? `${titulo(P.direccion || '')} · rol ${P.manzana}-${P.predio} · ${titulo(P.nombre_comuna)}` : document.title;
   if (navigator.share && /Mobi|Android/i.test(navigator.userAgent)) { try { await navigator.share({title: titulo_, url}); return; } catch (e) { if (e.name === 'AbortError') return; } }
   try { await navigator.clipboard.writeText(url); aviso('Enlace copiado: ' + url.replace(/^https?:\/\//, '')); } catch (e) { aviso('Copia el enlace de la barra del navegador: ' + url); } };
-$('#pdf').onclick = () => window.print();
-$('#json').onclick = () => { if (!ACTUAL) return; const P = ACTUAL.predio; const datos = {...ACTUAL, ventas_cerca: CERCA, fuente: 'lab.catastral.cl/ficha · catastro SII, F.2890, ordenanzas PRC', url: location.href};
+$('#pdf').onclick = () => { if (window.medir) medir('ficha_pdf'); window.print(); };
+$('#json').onclick = () => { if (!ACTUAL) return; if (window.medir) medir('ficha_json'); const P = ACTUAL.predio; const datos = {...ACTUAL, ventas_cerca: CERCA, fuente: 'lab.catastral.cl/ficha · catastro SII, F.2890, ordenanzas PRC', url: location.href};
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(datos, null, 1)], {type: 'application/json'}));
   a.download = `ficha_${P.comuna}_${P.manzana}-${P.predio}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
 
@@ -122,6 +122,7 @@ async function abrir(c, m, p, pushUrl){
   if (r.status === 404) { const cn = (COMUNAS.find(x => String(x.comuna) === String(c)) || {}).nombre; return error(`No encontramos el rol ${m}-${p}${cn ? ' en ' + titulo(cn) : ''} en el catastro 2026S2. Revisa la manzana y el predio (los ceros a la izquierda no importan), o busca por dirección.`); }
   if (!r.ok) { const j = await r.json().catch(()=>({})); return error(j.detail || 'No se pudo abrir el rol. Inténtalo de nuevo en unos segundos.'); }
   const crudo = await r.json(); ACTUAL = crudo; const d = sanea(crudo); const P = d.predio;
+  if (window.medir) medir('ficha_vista', {comuna: titulo(P.nombre_comuna || ''), destino: (P.destino_desc || '').split(' ')[0]});
   if (pushUrl) history.pushState({}, '', `?c=${c}&r=${m}-${p}`);
   $('#ficha').style.display = 'block'; document.body.classList.add('con-ficha');
   // «solo este edificio» solo tiene sentido si el rol es una unidad de un edificio (o su bien común)
